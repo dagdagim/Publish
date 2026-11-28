@@ -189,6 +189,628 @@
   ],
   "products": [
     {
+      "id": "prod-1795268455040",
+      "slug": "medicare-hims",
+      "name": "MediCare HIMS",
+      "shortDescription": "Smart Web Hospital Information & Clinical Care Management System",
+      "description": "MediCare is a next-generation, web-based Hospital Information Management System (HIMS) engineered for modern clinics and hospitals to streamline patient velocity, automate clinical workflows, and eliminate paper bureaucracy.\n\nKEY CLINICAL MODULES & CAPABILITIES:\n• Reception & Patient Registration: Fast-track digital patient registration, automated outpatient card fee billing, and real-time appointment scheduling.\n• Nurse Triage: Instant vital signs recording, triage category routing, and clinical prioritization.\n• Doctor Workstation: Intuitive electronic health records (EHR), consultation diagnostics, and past medical history review.\n• Diagnostic Laboratories: Instant digital test ordering, specimen tracking, and direct lab result reporting.\n• Digital Radiology: Automated scan requests, ultrasound/X-ray status tracking, and radiology diagnostic logs.\n• Central Pharmacy: Integrated e-prescriptions, automated inventory validation, single and multi-prescription dispensing, and external prescription slips.\n• Inpatient Ward Management: Bed assignment, admission logs, nurse progress rounds, and discharge summaries.\n• Billing & Finance: Automated multi-department invoice aggregation, payment status reconciliation, and financial auditing.\n• Role-Based Security: High-security authentication and activity audit logging across all departments.\n\nDeveloped by Tobya | Dagim Bekele",
+      "category": "Productivity",
+      "platform": "Web",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-98a37797da13aafb13bb",
+      "coverImage": "/api/media/img-443d62956440f946bbb3",
+      "screenshots": [
+        "/api/media/img-168170b0952e10fe9d6d",
+        "/api/media/img-022f05ec864e7415b5c6",
+        "/api/media/img-7ee6ac438b6629a71bb4",
+        "/api/media/img-7f6b3073efd0febbc7b8",
+        "/api/media/img-ba7fe00aa97998bb27ac",
+        "/api/media/img-49746a79cf918dcef833",
+        "/api/media/img-f2c87ca39518f881e6af"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 0,
+      "viewCount": 1,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "Web App",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-21T13:40:55.040Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": false,
+      "isWebApp": true,
+      "webUrl": "https://madcare-1.onrender.com",
+      "apkUrl": null,
+      "packageId": "web.app.1795268448727",
+      "minRequirement": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "track": "Production",
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://madcare-1.onrender.com",
+      "tags": [
+        "hospital",
+        "healthcare",
+        "medical",
+        "clinic",
+        "doctor",
+        "pharmacy",
+        "patient management",
+        "ehr",
+        "laboratory",
+        "billing"
+      ],
+      "features": [
+        "Real-Time Clinical Velocity & Patient Queue",
+        "Integrated Outpatient & Inpatient EHR Records",
+        "Digital Lab Orders, Radiology & E-Prescriptions",
+        "Multi-Department Invoicing & Financial Auditing"
+      ],
+      "createdAt": "2026-11-21T13:40:55.040Z",
+      "updatedAt": "2026-11-21T13:40:55.040Z"
+    },
+    {
+      "id": "prod-1795258369052",
+      "slug": "grand-view-hotel-pms",
+      "name": "Grand View Hotel PMS",
+      "shortDescription": "Next-gen luxury hotel management, live reservations, smart room dining & PMS.",
+      "description": "Grand View Hotel & Suites PMS is an enterprise-grade hospitality management system and guest portal designed for modern luxury hotels.\n\nKey Capabilities:\n\n1. Interactive Front Desk & Tape Chart:\nReal-time visual room grid, instant guest check-ins, automated room assignment, walk-in management, and stay extensions with live conflict prevention.\n\n2. Smart In-Room Guest Portal:\nGuests enjoy seamless 1-click in-room access via verification passcodes to browse 24/7 room service menus, place orders, request housekeeping, check live folios, and view Wi-Fi credentials.\n\n3. Integrated Ethiopian & International Payments:\nNative Chapa integration enabling instantaneous guest and front-desk settlement via Telebirr, CBE Birr, and credit cards with real-time webhooks.\n\n4. Housekeeping & Maintenance Automation:\nAutomated departure clean dispatches, multi-stage room inspection workflows (Dirty, In-Progress, Clean, Inspected), and priority maintenance tracking.\n\n5. Comprehensive Folio & Fiscal Auditing:\nItemized billing, automatic 15% VAT and 10% service charge calculations, express checkout, and detailed audit trails.",
+      "category": "Business",
+      "platform": "Web",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-71b862e7e62e9fea43b2",
+      "coverImage": "/api/media/img-ee4fabe5649a04af3505",
+      "screenshots": [
+        "/api/media/img-59a6ac640cd61efdbaa3",
+        "/api/media/img-1acb2c4126cf3ca049c9",
+        "/api/media/img-e5dc1baaccb6da651b39",
+        "/api/media/img-33fe889140923292b5b2",
+        "/api/media/img-ae3d6bbbee07554c62ea",
+        "/api/media/img-a866d2ec96f86debeef3",
+        "/api/media/img-76025f106ef60b5b63cf",
+        "/api/media/img-058ed3c396ae9adc0751"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 0,
+      "viewCount": 1,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "Web App",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-21T10:52:49.052Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": false,
+      "isWebApp": true,
+      "webUrl": "https://grand-view-hotel.onrender.com\t",
+      "apkUrl": null,
+      "packageId": "web.app.1795258362864",
+      "minRequirement": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "track": "Production",
+      "releaseNotes": "Grand View Hotel & Suites PMS - Production Release v1.0.0\n\nWhat's New:\n• Comprehensive Front Desk Hub: Visual room grid, live tape chart, and reservation management.\n• Smart In-Room Guest Portal: 1-click room access code, 24/7 digital concierge, in-room dining, and housekeeping requests.\n• Chapa Payment Gateway: Instant online and front-desk settlement via Telebirr, CBE Birr, and debit/credit cards.\n• Automated Operations: Automatic departure-clean dispatch to housekeeping upon checkout.\n• Enterprise Security: Role-based staff authentication, JWT session encryption, and real-time audit logs.",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance",
+          "Personal info (Name, email)",
+          "Financial / Payment info"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://grand-view-hotel.onrender.com",
+      "tags": [
+        "hotel pms",
+        "hotel management",
+        "reservations",
+        "front desk",
+        "room service",
+        "chapa",
+        "telebirr",
+        "ethiopia hospitality",
+        "grand view hotel"
+      ],
+      "features": [
+        "Live Tape Chart & Grid Reservations",
+        "Smart In-Room One-Touch Guest Concierge",
+        "Chapa & Telebirr Instant QR Payment Settlement",
+        "Automated Housekeeping & Departure Clean Dispatch",
+        "Itemized Guest Folio & Night Audit Reporting"
+      ],
+      "createdAt": "2026-11-21T10:52:49.052Z",
+      "updatedAt": "2026-11-21T10:52:49.052Z"
+    },
+    {
+      "id": "prod-1795241797843",
+      "slug": "dagibingo",
+      "name": "DagiBingo",
+      "shortDescription": "Ethiopia's #1 provably fair arcade & casino. 9 games, live rooms & instant ETB.",
+      "description": "Welcome to DagiBingo Arena — Ethiopia's premier real-time multiplayer casino, bingo, and provably fair arcade gaming platform!\n\nBuilt from the ground up for speed, transparency, and excitement, DagiBingo offers an ever-expanding suite of 9 high-octane games with up to 1,000,000× multipliers, instant ETB payouts, and mathematical fairness you can verify.\n\n🔥 9 OFFICIAL PROVABLY FAIR GAMES\n• Chicken Road: Guide your chicken across traffic-filled lanes, collect golden trophy coins, and cash out before the bonk!\n• Dagi Towers: Scale 9 treacherous floors, uncover safe gems, avoid skulls, and claim multipliers up to 258,000×.\n• Dagi Limbo: Lightning-fast target roller with automated bot strategies and up to 1.0M× payout potential.\n• Dagi Mines: Dynamic 5×5 grid. Pick your risk, uncover diamonds, and cash out anytime.\n• Aviator Crash: High-stakes multiplayer curve — leap out before the rocket plane flies off into the stratosphere.\n• Dagi Hounds: Photorealistic 3D greyhound sprint turf racing with realistic lure chase mechanics.\n• Dagi Derby: Multiplayer thoroughbred horse racing simulation.\n• Keno 80: Rapid-fire 80-ball lottery draws with custom lucky number picks.\n• Plinko Arcade: Classic pegboard pyramid with authentic gravity and physics bouncing.\n\n⚡ INSTANT ETHIOPIAN BIRR (ETB) PAYMENTS\nSeamlessly top up and withdraw your winnings via integrated Chapa and Telebirr payment rails. Fast, secure, and automated direct to your account.\n\n🔒 100% SHA-256 PROVABLY FAIR\nEvery round is generated using cryptographically verifiable seeds. Inspect and verify any roll, draw, or flight with our open client/server hash verifier.\n\n🏆 LIVE MULTIPLAYER & TOURNAMENTS\nCompete on real-time global leaderboards, join active player rooms, and chat live with fellow arena champions across Ethiopia.",
+      "category": "Games",
+      "platform": "Web",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-40ff73f2cbf6f0146cc7",
+      "coverImage": "/api/media/img-169e350d74d17635a42f",
+      "screenshots": [
+        "/api/media/img-f199e3adbfaad3941bc8",
+        "/api/media/img-58f9f74e73d98520ac11",
+        "/api/media/img-a448479a06a9628041e3",
+        "/api/media/img-691438150476d2a7af5f",
+        "/api/media/img-725e136d8da245ff47e6",
+        "/api/media/img-f111de6e6f893177d211",
+        "/api/media/img-aec7367c0ba71be6748d",
+        "/api/media/img-fc39a394800070a0f4ce"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 0,
+      "viewCount": 1,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "Web App",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-21T06:16:37.843Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": true,
+      "isWebApp": true,
+      "webUrl": "https://dagibingo-web.onrender.com",
+      "apkUrl": null,
+      "packageId": "web.app.1795241789302",
+      "minRequirement": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "track": "Production",
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance",
+          "Personal info (Name, email)",
+          "Financial / Payment info"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://dagibingo-web.onrender.com",
+      "tags": [
+        "bingo",
+        "casino",
+        "arcade",
+        "chicken road",
+        "provably fair",
+        "ethiopia",
+        "etb",
+        "chapa",
+        "limbo",
+        "towers",
+        "aviator",
+        "telebirr",
+        "keno"
+      ],
+      "features": [
+        "9 Instant Provably Fair Games with up to 1,000,000× Multipliers",
+        "Instant ETB Deposits & Fast Withdrawals via Chapa & Telebirr",
+        "Cryptographically Verifiable SHA-256 Randomness Engine",
+        "Live Multiplayer Arenas, Leaderboards & Interactive Chat",
+        "Ultra-responsive Web Experience Optimized for Mobile & Desktop"
+      ],
+      "createdAt": "2026-11-21T06:16:37.843Z",
+      "updatedAt": "2026-11-21T06:16:37.843Z"
+    },
+    {
+      "id": "prod-1795211338831",
+      "slug": "mekdi-decor",
+      "name": "Mekdi Decor",
+      "shortDescription": "Bespoke luxury wedding, stage, and grand event decoration across Ethiopia.",
+      "description": "Transform empty venues into living memories with Mekdi Decor — Ethiopia’s premier bespoke event and wedding decoration atelier, based at Trufat Werku Tower in Hawassa.\n\nUnder the artistic direction of founder Mekdes Tadesse, Mekdi Decor rejects generic plastic banquets in favor of architectural stages, cascading botanical florals, romantic mood lighting, and meticulous full-hall transformations.\n\nWhether you are curating a 500+ guest royal wedding, a traditional Melse, an intimate engagement soirée, or a landmark graduation gala, the Mekdi Decor app brings high-end event planning directly to your smartphone.\n\nKEY FEATURES:\n\n✨ BROWSE REAL EVENT PORTFOLIOS\nExplore photorealistic 3D blueprints and completed ballroom transformations across Hawassa, Shashemene, and nationwide destination events. View before-and-after venue transitions and high-resolution floral arrangements.\n\n🎨 INTERACTIVE 3D MOODBOARD & EVENT BUILDER\nTailor your celebration step-by-step. Select your celebration type, guest count, and royal color palettes (Burgundy & Champagne Gold, Emerald Forest & Brass, Blush Rose & Warm Ivory). Choose specific modular decor elements including stage backdrops, entrance arches, silk ceiling swags, and table styling.\n\n📋 TRANSPARENT ITEMIZED QUOTATIONS\nReceive instant digital cost breakdowns with zero hidden fees. Review itemized line items, download booking contracts, and lock in your reserved production calendar date with a transparent 50% deposit.\n\n💳 SEAMLESS ETHIOPIAN PAYMENTS\nSecure your reservation smoothly using trusted local payment channels, including Telebirr, Commercial Bank of Ethiopia (CBE), and Chapa digital checkout.\n\n💬 VIP CONCIERGE & DIRECT ATELIER CHAT\nStay connected with our design architects and lead florists throughout production. Receive live staging updates, flower freshness confirmations, and schedule logistics up until guest arrival.\n\nSTUDIO & ATELIER LOCATION:\nMEKDI DECOR PLC\nTrufat Werku Tower, Ground Floor, Room 217\nHawassa, Ethiopia\nDirect Hotline: +251 967 698 460 / +251 900 454 238\nEmail: contact@mekdidecor.com\nWebsite: https://mekdi-decor.vercel.app\nTelegram: @mekdidecor19\n\nDownload Mekdi Decor today and make your celebrations truly unforgettable!",
+      "category": "Business",
+      "platform": "Web",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-ac97620b237e68032eff",
+      "coverImage": "/api/media/img-806f28cfcecf20203f48",
+      "screenshots": [
+        "/api/media/img-407191141a68f36ee3b5",
+        "/api/media/img-842a9973ca7577afd7ec",
+        "/api/media/img-eecb266a99b2921b2b74",
+        "/api/media/img-25cb16097e45b5e73714",
+        "/api/media/img-f8125687a85e3a851e6c",
+        "/api/media/img-e967df5c46f9b9b929e3",
+        "/api/media/img-50be8ecb169d601d5929",
+        "/api/media/img-333ac77d6a426b4f751d"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 1,
+      "viewCount": 2,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "Web App",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-20T21:48:58.831Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": false,
+      "isWebApp": true,
+      "webUrl": "https://mekdi-decor-git-main-dagdagims-projects.vercel.app/",
+      "apkUrl": null,
+      "packageId": "web.app.1795211331250",
+      "minRequirement": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "track": "Production",
+      "releaseNotes": "Official initial release of Mekdi Decor:\n• Browse royal floral stages, grand wedding arches & bespoke venue transformations\n• Interactive celebration builder with royal color palette selection\n• Transparent itemized quotations & digital booking contracts\n• Secure Ethiopian digital payments (Telebirr, CBE & Chapa)\n• Direct VIP concierge chat with Lead Designer Mekdes Tadesse",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance",
+          "App performance & crash logs",
+          "Personal info (Name, email)",
+          "Financial / Payment info"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://mekdi-decor.vercel.app/privacy",
+      "tags": [
+        "event decoration",
+        "wedding decor",
+        "ethiopia",
+        "hawassa",
+        "wedding planner",
+        "floral design",
+        "stage decoration",
+        "melse decor",
+        "birthday decoration",
+        "graduation party",
+        "mekdi decor",
+        "luxury events",
+        "party planner",
+        "shashemene",
+        "banquet styling"
+      ],
+      "features": [
+        "Bespoke 3D Stage & Royal Floral Architecture",
+        "Interactive Moodboard & Celebration Customizer",
+        "Transparent Itemized Quotations with Instant Contracts",
+        "Secure Local Payments via Telebirr, CBE & Chapa",
+        "Real-Time Concierge Chat with Lead Designer Mekdes Tadesse",
+        "Full Venue Metamorphosis across Hawassa, Shashemene & Nationwide"
+      ],
+      "createdAt": "2026-11-20T21:48:58.831Z",
+      "updatedAt": "2026-11-20T21:48:58.831Z"
+    },
+    {
+      "id": "prod-1795202080541",
+      "slug": "finish-micro-task-market",
+      "name": "FINISH - Micro-task Market",
+      "shortDescription": "Small jobs. Real people. Done. Post micro-tasks & hire local taskers in Addis.",
+      "description": "FINISH is Addis Ababa's premier on-demand micro-task and errands marketplace, connecting individuals and local businesses with trusted, verified taskers for everyday jobs.\n\nWhether you need quick package delivery across Bole, home repairs, furniture assembly, grocery pickup, or office errands, FINISH gets it done fast and reliably.\n\nKEY FEATURES:\n• Fast Task Posting: Post errands or tasks in under 60 seconds with customizable budgets and locations.\n• Verified Taskers: Every tasker undergoes phone and identity verification with authentic customer reviews and ratings.\n• Dual-Role Flexibility: Seamlessly switch between Customer and Tasker modes with one tap.\n• Secure Escrow Payments: Your funds are safely held in escrow and only released when the job is completed to your satisfaction.\n• Real-Time Tracking & Chat: Track task status, view live GPS courier movement, and communicate via secure in-app messaging.\n• Localized for Ethiopia: Built specifically with transparent ETB pricing, local payment options, and city-wide coverage.\n\nPopular Categories:\n- Delivery & Courier Services\n- Home Cleaning & Moving Assistance\n- Furniture Assembly & Handyman Work\n- Shopping, Grocery & Errands\n- Tech Support & Office Help\n\nFINISH — Small jobs. Real people. Done.",
+      "category": "Finance",
+      "platform": "Android",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-cd04655a51f0541a5a36",
+      "coverImage": "/api/media/img-5fb5e07e3d596680c19c",
+      "screenshots": [
+        "/api/media/img-209787a3214243e80b96",
+        "/api/media/img-9ae76f22704ef3d81a65",
+        "/api/media/img-9c39210dd399bfecd913",
+        "/api/media/img-27b61a53ed4ee3608d49",
+        "/api/media/img-8d3648df505aef82f148",
+        "/api/media/img-0de95721ece734ac09e5",
+        "/api/media/img-c57aba0a655caa551c1d",
+        "/api/media/img-b4beb72fd17044087811"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 3,
+      "viewCount": 1,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "54.8 MB",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-20T19:14:40.541Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": false,
+      "isWebApp": false,
+      "webUrl": null,
+      "apkUrl": "https://github.com/dagdagim/finish/raw/main/FINISH-release.apk",
+      "packageId": "com.tobiyastudio.finishrelease",
+      "minRequirement": "Android 8.0+ (API 26)",
+      "targetSdk": "Android 14 (API 34)",
+      "track": "Production",
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance",
+          "Financial / Payment info",
+          "Personal info (Name, email)",
+          "Photos and videos"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://github.com/dagdagim/finish/blob/main/PRIVACY.md",
+      "tags": [
+        "marketplace",
+        "tasks",
+        "delivery",
+        "addis ababa",
+        "errands",
+        "handy helper",
+        "services",
+        "ethiopia",
+        "freelance",
+        "handyman"
+      ],
+      "features": [
+        "Post tasks in 60s with instant competitive offers",
+        "Verified local taskers with ratings and ID verification",
+        "Safe escrow payments in Ethiopian Birr (ETB)",
+        "Live real-time courier tracking & secure in-app chat"
+      ],
+      "createdAt": "2026-11-20T19:14:40.541Z",
+      "updatedAt": "2026-11-20T19:14:40.541Z"
+    },
+    {
+      "id": "prod-1795194872376",
+      "slug": "yabu-supermarkek",
+      "name": "yabu supermarkek",
+      "shortDescription": "Smart supermarket inventory, POS sales, and multi-branch management.",
+      "description": "Yabu Supermarket is a comprehensive smart retail, point-of-sale (POS), and inventory management system designed for modern multi-branch retail businesses. \n\nWhether you are managing single or multiple supermarket branches, Yabu Supermarket connects administrators and shopkeepers into one unified, real-time ecosystem.\n\n🌟 Key Features:\n\n📦 Inventory & Stock Management\n• Real-time stock level tracking across all supermarket branches\n• Low-stock alerts and out-of-stock indicators\n• Detailed product categories, unit pricing, cost tracking, and profit margins\n\n⚡ Fast Point of Sale (POS) & Checkout\n• High-speed Barcode and QR code scanning via camera or scanner\n• Quick product lookup and instant cart calculations\n• Flexible payment recording and electronic sales receipts\n\n🏬 Multi-Branch & Role-Based Control\n• Dedicated Admin Portal: Full control over all shops, products, inventory, users, and branches\n• Dedicated Shopkeeper Mode: Streamlined POS interface customized for daily counter sales\n• Real-time synchronization across branch locations\n\n📊 Reports & Business Analytics\n• Daily, weekly, and monthly sales performance dashboards\n• Profit and loss calculations per item and per branch\n• Inventory reconciliation and stock audit logs to eliminate discrepancies\n\n🔒 Secure & Reliable\n• JWT-based secure authentication\n• Role-based access control protecting critical business data\n• Offline resilience with smooth data synchronization\n\nTransform your supermarket operations with faster checkouts, accurate stock tracking, and complete financial visibility with Yabu Supermarket!",
+      "category": "Business",
+      "platform": "Android",
+      "developerId": "pub-tobiyastudio",
+      "developerName": "TobiyaStudio Developer",
+      "icon": "/api/media/img-cf0a8c54fb9e042af599",
+      "coverImage": "/api/media/img-96b56232a098590084bb",
+      "screenshots": [
+        "/api/media/img-27857df6ce2c4dd9aae0",
+        "/api/media/img-b7f7e37cb5404f684b5e",
+        "/api/media/img-0eb7e2922e11943d5c7e",
+        "/api/media/img-08f1c9631a1c6bcd7a79",
+        "/api/media/img-6b17d2efd108f4757d72",
+        "/api/media/img-c803075285e428b18a3e",
+        "/api/media/img-ff1c66b0db8e372a87a4",
+        "/api/media/img-c339300bbe4b5a94be4d"
+      ],
+      "rating": 5,
+      "reviewCount": 1,
+      "downloadCount": 2,
+      "viewCount": 2,
+      "version": "1.0.0",
+      "versionCode": 1,
+      "fileSize": "33.0 MB",
+      "updatedDate": "September 2026",
+      "status": "Published",
+      "submittedAt": "2026-11-20T17:14:32.376Z",
+      "isFeatured": false,
+      "isPopular": false,
+      "isLatest": true,
+      "isGame": false,
+      "isWebApp": false,
+      "webUrl": null,
+      "apkUrl": "https://raw.githubusercontent.com/dagdagim/yabusupermarket-/main/flutter_app/build/app/outputs/flutter-apk/app-release.apk",
+      "packageId": "com.tobiyastudio.apprelease",
+      "minRequirement": "Android 8.0+ (API 26)",
+      "targetSdk": "Android 14 (API 34)",
+      "track": "Production",
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "contentRating": "Everyone (PEGI 3)",
+      "contentRatingDetails": {
+        "violence": "none",
+        "sexuality": "no",
+        "language": "no",
+        "substances": "no",
+        "userInteraction": "no",
+        "locationSharing": "no",
+        "inAppPurchases": "no"
+      },
+      "dataSafety": {
+        "collectsData": false,
+        "encryptedInTransit": true,
+        "deletionRequested": true,
+        "collectedTypes": [
+          "Diagnostics & Performance"
+        ]
+      },
+      "adsDeclaration": {
+        "hasAds": false,
+        "adFormats": []
+      },
+      "targetAudience": {
+        "ageBrackets": [
+          "13-17",
+          "18+"
+        ],
+        "appealsToChildren": false,
+        "familyProgram": false
+      },
+      "appAccess": {
+        "isRestricted": false,
+        "instructions": ""
+      },
+      "privacyPolicyUrl": "https://github.com/dagdagim/yabusupermarket-/blob/main/PRIVACY_POLICY.md",
+      "tags": [
+        "supermarket",
+        "pos",
+        "inventory",
+        "cashier",
+        "barcode",
+        "retail",
+        "sales",
+        "stock",
+        "qr code",
+        "shopkeeper",
+        "store"
+      ],
+      "features": [
+        "Real-time multi-branch stock and inventory synchronization",
+        "Fast Barcode & QR code scanning for quick cashier checkout",
+        "Role-based access: Admin dashboard and Shopkeeper POS mode",
+        "Automated daily sales reports and cash reconciliation audit",
+        "Low-stock alerts and instant profit margin calculations"
+      ],
+      "createdAt": "2026-11-20T17:14:32.376Z",
+      "updatedAt": "2026-11-20T17:14:32.376Z"
+    },
+    {
       "id": "prod-1788807084465",
       "slug": "dagipharmacy",
       "name": "DagiPharmacy",
@@ -210,8 +832,8 @@
       ],
       "rating": 5,
       "reviewCount": 1,
-      "downloadCount": 10,
-      "viewCount": 8,
+      "downloadCount": 20,
+      "viewCount": 9,
       "version": "1.0.0",
       "versionCode": 6,
       "fileSize": "33 MB",
@@ -274,7 +896,7 @@
         "local storege"
       ],
       "createdAt": "2026-09-07T18:51:24.465Z",
-      "updatedAt": "2026-09-07T19:45:34.299Z",
+      "updatedAt": "2026-11-20T12:37:14.389Z",
       "approvedAt": "2026-09-07T18:52:35.746Z",
       "reviewerNotes": "Verified and approved by administrator."
     },
@@ -299,8 +921,8 @@
       ],
       "rating": 5,
       "reviewCount": 1,
-      "downloadCount": 4,
-      "viewCount": 6,
+      "downloadCount": 7,
+      "viewCount": 7,
       "version": "1.0.0",
       "versionCode": 1,
       "fileSize": "52.9 MB",
@@ -365,10 +987,94 @@
         "100% data privacy and offline support"
       ],
       "createdAt": "2026-09-07T12:51:17.847Z",
-      "updatedAt": "2026-09-07T12:51:17.847Z"
+      "updatedAt": "2026-11-20T12:37:16.693Z"
     }
   ],
   "productVersions": [
+    {
+      "id": "ver-1795268455040",
+      "productId": "prod-1795268455040",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "Web App",
+      "minAndroid": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "isLatest": true,
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "apkUrl": null,
+      "downloads": 0
+    },
+    {
+      "id": "ver-1795258369052",
+      "productId": "prod-1795258369052",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "Web App",
+      "minAndroid": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "isLatest": true,
+      "releaseNotes": "Grand View Hotel & Suites PMS - Production Release v1.0.0\n\nWhat's New:\n• Comprehensive Front Desk Hub: Visual room grid, live tape chart, and reservation management.\n• Smart In-Room Guest Portal: 1-click room access code, 24/7 digital concierge, in-room dining, and housekeeping requests.\n• Chapa Payment Gateway: Instant online and front-desk settlement via Telebirr, CBE Birr, and debit/credit cards.\n• Automated Operations: Automatic departure-clean dispatch to housekeeping upon checkout.\n• Enterprise Security: Role-based staff authentication, JWT session encryption, and real-time audit logs.",
+      "apkUrl": null,
+      "downloads": 0
+    },
+    {
+      "id": "ver-1795241797843",
+      "productId": "prod-1795241797843",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "Web App",
+      "minAndroid": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "isLatest": true,
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "apkUrl": null,
+      "downloads": 0
+    },
+    {
+      "id": "ver-1795211338831",
+      "productId": "prod-1795211338831",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "Web App",
+      "minAndroid": "Any Modern Web Browser (PWA)",
+      "targetSdk": "HTML5 / Modern Browsers",
+      "isLatest": true,
+      "releaseNotes": "Official initial release of Mekdi Decor:\n• Browse royal floral stages, grand wedding arches & bespoke venue transformations\n• Interactive celebration builder with royal color palette selection\n• Transparent itemized quotations & digital booking contracts\n• Secure Ethiopian digital payments (Telebirr, CBE & Chapa)\n• Direct VIP concierge chat with Lead Designer Mekdes Tadesse",
+      "apkUrl": null,
+      "downloads": 1
+    },
+    {
+      "id": "ver-1795202080541",
+      "productId": "prod-1795202080541",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "54.8 MB",
+      "minAndroid": "Android 8.0+ (API 26)",
+      "targetSdk": "Android 14 (API 34)",
+      "isLatest": true,
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "apkUrl": "https://github.com/dagdagim/finish/raw/main/FINISH-release.apk",
+      "downloads": 3
+    },
+    {
+      "id": "ver-1795194872376",
+      "productId": "prod-1795194872376",
+      "version": "1.0.0",
+      "versionCode": 1,
+      "releaseDate": "September 2026",
+      "fileSize": "33.0 MB",
+      "minAndroid": "Android 8.0+ (API 26)",
+      "targetSdk": "Android 14 (API 34)",
+      "isLatest": true,
+      "releaseNotes": "Initial official release on TobiyaStudio.",
+      "apkUrl": "https://raw.githubusercontent.com/dagdagim/yabusupermarket-/main/flutter_app/build/app/outputs/flutter-apk/app-release.apk",
+      "downloads": 2
+    },
     {
       "id": "ver-1788810334131",
       "productId": "prod-1788807084465",
@@ -381,7 +1087,7 @@
       "isLatest": true,
       "releaseNotes": "",
       "apkUrl": "/uploads/apks/1788810327051-app-release.apk",
-      "downloads": 2
+      "downloads": 12
     },
     {
       "id": "ver-1788809916776",
@@ -507,7 +1213,7 @@
       "isLatest": true,
       "releaseNotes": "Initial production release on TobiyaStudio.",
       "apkUrl": "/uploads/apks/1788785410947-app-release.apk",
-      "downloads": 4
+      "downloads": 7
     },
     {
       "id": "ver-1788785000976",
@@ -730,39 +1436,5 @@
       "downloads": 18420
     }
   ],
-  "users": [
-    {
-      "id": "usr-demo-01",
-      "name": "Demo User",
-      "email": "user@tobiyastudio.com",
-      "password": "user123",
-      "avatar": "DU",
-      "createdAt": "2026-09-01T10:00:00.000Z",
-      "tokens": []
-    },
-    {
-      "id": "usr-1788880092785",
-      "name": "Developer Account",
-      "email": "developerswork444@gmail.com",
-      "password": "pwd_o4p1zw0y",
-      "avatar": "DA",
-      "isGoogle": true,
-      "emailVerified": true,
-      "tokens": [
-        "tok_usr_1788880092785_cpt2tsustt"
-      ],
-      "createdAt": "2026-09-08T15:08:12.785Z"
-    },
-    {
-      "id": "usr-1788894801308",
-      "name": "bekeledagim3",
-      "email": "bekeledagim3@gmail.com",
-      "password": "admin123",
-      "avatar": "G",
-      "isGoogle": true,
-      "emailVerified": true,
-      "tokens": [],
-      "createdAt": "2026-09-08T19:13:21.308Z"
-    }
-  ]
+  "users": []
 }

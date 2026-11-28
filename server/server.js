@@ -7,7 +7,17 @@ import multer from 'multer';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import { readDb, writeDb } from './db.js';
-import { connectMongo, saveToMongo, isMongoConnected } from './mongo.js';
+import {
+  connectMongo,
+  ensureMongoConnection,
+  saveToMongo,
+  isMongoConnected,
+  getMediaAsset,
+  saveMediaBuffer,
+  saveOtpRecord,
+  getOtpRecord,
+  deleteOtpRecord
+} from './mongo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,8 +30,8 @@ const PORT = process.env.PORT || 5000;
 
 // Configure Gmail SMTP for OTP Verification with Google App Password
 function getEmailConfig() {
-  let user = process.env.GMAIL_USER || 'developerswork444@gmail.com';
-  let pass = process.env.GMAIL_PASS || 'rdgi zmzx fdbg xalh';
+  let user = process.env.GMAIL_USER || '';
+  let pass = process.env.GMAIL_PASS || '';
 
   try {
     const envPath = path.join(__dirname, '.env');
@@ -39,19 +49,30 @@ function getEmailConfig() {
   return { user, pass };
 }
 
-// Pending OTP store in memory: { [email]: { code, expiresAt, name, password, type, createdAt } }
+// Reuse pooled Gmail SMTP transporter across requests for faster OTP delivery
+let cachedTransporter = null;
+let cachedTransporterKey = null;
+
+function getMailTransporter() {
+  const { user, pass } = getEmailConfig();
+  const key = `${user}:${pass}`;
+  if (!cachedTransporter || cachedTransporterKey !== key) {
+    cachedTransporter = nodemailer.createTransport({
+      pool: true,
+      maxConnections: 3,
+      service: 'gmail',
+      auth: { user, pass }
+    });
+    cachedTransporterKey = key;
+  }
+  return { transporter: cachedTransporter, gmailUser: user };
+}
+
+// Pending OTP store in memory (backed by MongoDB OtpRecord for cross-lambda reliability)
 const pendingOtps = new Map();
 
 async function sendOtpEmail(toEmail, otpCode, context = 'verification') {
-  const { user: gmailUser, pass: gmailPass } = getEmailConfig();
-
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: gmailUser,
-      pass: gmailPass
-    }
-  });
+  const { transporter, gmailUser } = getMailTransporter();
 
   const mailOptions = {
     from: `"TobiyaStudio Security" <${gmailUser}>`,
@@ -90,25 +111,51 @@ async function sendOtpEmail(toEmail, otpCode, context = 'verification') {
   }
 }
 
-// Initialize MongoDB Atlas connection in background
+// Warm up MongoDB connection in background (deduplicated with middleware via shared promise)
 connectMongo().catch(err => console.error('[MongoDB] Init error:', err));
 
 app.use(cors());
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
-// Ensure MongoDB Atlas connection on API requests (handles cold-starts on Vercel)
-app.use(async (req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    try {
-      if (!isMongoConnected()) {
-        await connectMongo();
-      }
-    } catch (e) {
-      // Don't crash API on Mongo connection failure
-    }
+// Refresh Mongo in the background. Catalog reads answer from the local/in-memory
+// store immediately so a slow Atlas handshake does not stall the page.
+app.use((req, res, next) => {
+  if (req.path === '/api/health' || req.path.startsWith('/api/media/')) {
+    return next();
   }
-  next();
+  if (!req.path.startsWith('/api')) {
+    return next();
+  }
+
+  const syncing = connectMongo().catch(() => false);
+  try {
+    const db = readDb();
+    if (db && Array.isArray(db.products)) {
+      return next();
+    }
+  } catch (_) {
+    // Fall through and wait for Mongo if the local store cannot be read.
+  }
+  syncing.then(() => next()).catch(() => next());
+});
+
+// High-speed immutable media asset endpoint (serves extracted images with 1-year CDN/Browser cache)
+app.get('/api/media/:id', async (req, res) => {
+  try {
+    const asset = await getMediaAsset(req.params.id);
+    if (!asset) {
+      return res.status(404).json({ error: 'Media asset not found' });
+    }
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('Content-Length', asset.buffer.length);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+    res.setHeader('CDN-Cache-Control', 'public, max-age=31536000, immutable');
+    return res.end(asset.buffer);
+  } catch (err) {
+    console.error('[Media Serve Error]:', err.message);
+    return res.status(500).json({ error: 'Failed to load media asset' });
+  }
 });
 
 // API health and status check endpoint for Vercel & monitoring
@@ -130,6 +177,68 @@ app.get('/api/health', (req, res) => {
 async function saveData(db) {
   writeDb(db);
   await saveToMongo(db);
+}
+
+// Lightweight projection helper for list cards, searches, and collections
+function toProductSummary(p, { includeCover = false, maxScreenshots = 0 } = {}) {
+  if (!p) return p;
+  const summary = {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    shortDescription: p.shortDescription,
+    category: p.category,
+    platform: p.platform,
+    developerId: p.developerId,
+    developerName: p.developerName,
+    icon: p.icon,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
+    downloadCount: p.downloadCount,
+    viewCount: p.viewCount,
+    version: p.version,
+    versionCode: p.versionCode,
+    fileSize: p.fileSize,
+    updatedDate: p.updatedDate,
+    status: p.status,
+    isFeatured: p.isFeatured,
+    isPopular: p.isPopular,
+    isLatest: p.isLatest,
+    isGame: p.isGame,
+    isWebApp: p.isWebApp,
+    webUrl: p.webUrl,
+    apkUrl: p.apkUrl,
+    packageId: p.packageId,
+    tags: p.tags,
+    createdAt: p.createdAt
+  };
+  if (includeCover && p.coverImage) {
+    summary.coverImage = p.coverImage;
+  }
+  if (maxScreenshots > 0 && Array.isArray(p.screenshots)) {
+    summary.screenshots = p.screenshots.slice(0, maxScreenshots);
+  }
+  return summary;
+}
+
+function computeCategoriesWithCounts(db) {
+  return (db.categories || []).map(c => ({
+    ...c,
+    appCount:
+      (db.products || []).filter(
+        p => p.category && p.category.toLowerCase() === c.name.toLowerCase() && p.status === 'Published'
+      ).length || c.appCount
+  }));
+}
+
+function computeCollectionsWithProducts(db) {
+  const products = db.products || [];
+  return (db.collections || []).map(col => ({
+    ...col,
+    products: products
+      .filter(p => Array.isArray(col.productIds) && col.productIds.includes(p.id))
+      .map(p => toProductSummary(p))
+  }));
 }
 
 // Helper to get authenticated user from Request (Bearer header or query ?token=)
@@ -318,41 +427,78 @@ app.get('/api/products', (req, res) => {
 
   const total = list.length;
   const paginated = list.slice(Number(offset), Number(offset) + Number(limit));
+  const includeDetails = allStatus === 'true' || status === 'all' || req.query.includeDetails === 'true';
 
+  // Only cache the public, published catalog. Admin/status queries must not enter a shared CDN cache.
+  if (!status && allStatus !== 'true') {
+    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+  } else {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
   res.json({
     total,
-    products: paginated
+    products: includeDetails ? paginated : paginated.map(p => toProductSummary(p))
   });
 });
 
-// GET /api/products/featured
+// GET /api/products/featured (also bundles categories & collections to eliminate extra round trips)
 app.get('/api/products/featured', (req, res) => {
   const db = readDb();
-  const featured = db.products.filter(p => p.isFeatured && p.status === 'Published');
-  const latest = db.products.filter(p => p.isLatest && p.status === 'Published').slice(0, 8);
-  const popular = [...db.products].filter(p => p.status === 'Published').sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0)).slice(0, 8);
-  const games = db.products.filter(p => p.isGame && p.status === 'Published').slice(0, 6);
-  const webApps = db.products.filter(p => p.isWebApp && p.status === 'Published').slice(0, 6);
+  const published = db.products.filter(p => p.status === 'Published');
+  const featured = published.filter(p => p.isFeatured);
+  const latest = published.filter(p => p.isLatest).slice(0, 8);
+  const popular = [...published].sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0)).slice(0, 8);
+  const games = published.filter(p => p.isGame).slice(0, 6);
+  const webApps = published.filter(p => p.isWebApp).slice(0, 6);
+  const spotlight = featured[0] || published[0] || db.products[0];
 
+  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
   res.json({
-    featuredProduct: featured[0] || db.products[0],
-    featuredList: featured,
-    latestReleases: latest,
-    popularProducts: popular,
-    games,
-    webApps
+    featuredProduct: spotlight ? toProductSummary(spotlight, { includeCover: true, maxScreenshots: 3 }) : null,
+    featuredList: featured.map(p => toProductSummary(p)),
+    latestReleases: latest.map(p => toProductSummary(p)),
+    popularProducts: popular.map(p => toProductSummary(p)),
+    games: games.map(p => toProductSummary(p)),
+    webApps: webApps.map(p => toProductSummary(p)),
+    categories: computeCategoriesWithCounts(db),
+    collections: computeCollectionsWithProducts(db)
+  });
+});
+
+// GET /api/explore (single-request Explore catalog + collections bundle)
+app.get('/api/explore', (req, res) => {
+  const db = readDb();
+  const published = (db.products || []).filter(p => p.status === 'Published');
+  const sorted = [...published].sort(
+    (a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.rating || 0) - (a.rating || 0)
+  );
+  const products = sorted.slice(0, 20).map((p, idx) =>
+    toProductSummary(p, idx < 5 ? { includeCover: true, maxScreenshots: 1 } : {})
+  );
+
+  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+  res.json({
+    total: published.length,
+    products,
+    collections: computeCollectionsWithProducts(db)
   });
 });
 
 // GET /api/products/:slug
-app.get('/api/products/:slug', (req, res) => {
-  const db = readDb();
-  const product = db.products.find(p => p.slug === req.params.slug || p.id === req.params.slug);
+app.get('/api/products/:slug', async (req, res) => {
+  let db = readDb();
+  let product = db.products.find(p => p.slug === req.params.slug || p.id === req.params.slug);
+  if (!product) {
+    // Force one fresh sync in case another serverless instance just published it
+    await connectMongo({ force: true });
+    db = readDb();
+    product = db.products.find(p => p.slug === req.params.slug || p.id === req.params.slug);
+  }
   if (!product) {
     return res.status(404).json({ error: 'Product not found' });
   }
 
-  // Increment view count
+  // Increment view count in memory cache
   product.viewCount = (product.viewCount || 0) + 1;
   writeDb(db);
 
@@ -361,7 +507,8 @@ app.get('/api/products/:slug', (req, res) => {
   const publisher = db.publishers.find(pub => pub.id === product.developerId);
   const related = db.products
     .filter(p => p.id !== product.id && (p.category === product.category || p.developerId === product.developerId))
-    .slice(0, 4);
+    .slice(0, 4)
+    .map(p => toProductSummary(p));
 
   res.json({
     product,
@@ -373,7 +520,7 @@ app.get('/api/products/:slug', (req, res) => {
 });
 
 // POST /api/products (Submit new product - Play Store Console compatible)
-app.post('/api/products', (req, res) => {
+app.post('/api/products', async (req, res) => {
   const db = readDb();
   const {
     name,
@@ -497,13 +644,13 @@ app.post('/api/products', (req, res) => {
 
   db.products.unshift(newProduct);
   db.productVersions.unshift(newVersion);
-  saveData(db);
+  await saveData(db);
 
   res.status(201).json({ product: newProduct, version: newVersion });
 });
 
 // PUT /api/products/:id (Update existing product metadata or release new version)
-app.put('/api/products/:id', (req, res) => {
+app.put('/api/products/:id', async (req, res) => {
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Product not found' });
@@ -547,12 +694,12 @@ app.put('/api/products/:id', (req, res) => {
     updatedAt: new Date().toISOString()
   };
 
-  saveData(db);
+  await saveData(db);
   res.json({ product: db.products[idx], version: newVersionEntry });
 });
 
 // POST /api/products/:id/releases (Dedicated New Version Release Endpoint)
-app.post('/api/products/:id/releases', (req, res) => {
+app.post('/api/products/:id/releases', async (req, res) => {
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Product not found' });
@@ -618,24 +765,33 @@ app.post('/api/products/:id/releases', (req, res) => {
   product.updatedDate = newVersion.releaseDate;
   product.updatedAt = new Date().toISOString();
 
-  saveData(db);
+  await saveData(db);
   res.status(201).json({ success: true, product, version: newVersion });
 });
 
 // DELETE /api/products/:id
-app.delete('/api/products/:id', (req, res) => {
+app.delete('/api/products/:id', async (req, res) => {
   const db = readDb();
-  db.products = db.products.filter(p => p.id !== req.params.id);
-  db.productVersions = db.productVersions.filter(v => v.productId !== req.params.id);
-  saveData(db);
-  res.json({ success: true });
+  const prodIndex = (db.products || []).findIndex(p => p.id === req.params.id || p.slug === req.params.id);
+  if (prodIndex === -1) return res.status(404).json({ error: 'Product not found' });
+
+  const [deleted] = db.products.splice(prodIndex, 1);
+  if (db.collections) {
+    db.collections.forEach(col => {
+      col.productIds = (col.productIds || []).filter(id => id !== deleted.id && id !== deleted.slug);
+    });
+  }
+  db.productVersions = (db.productVersions || []).filter(v => v.productId !== deleted.id);
+  db.reviews = (db.reviews || []).filter(r => r.productId !== deleted.id);
+  await saveData(db);
+  res.json({ success: true, message: `Product '${deleted.name}' deleted successfully.` });
 });
 
 // ==========================================
 // 2. REVIEWS API
 // ==========================================
 
-app.post('/api/products/:id/reviews', (req, res) => {
+app.post('/api/products/:id/reviews', async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -663,7 +819,7 @@ app.post('/api/products/:id/reviews', (req, res) => {
   product.rating = Number((sum / productReviews.length).toFixed(1));
   product.reviewCount = productReviews.length;
 
-  saveData(db);
+  await saveData(db);
   res.status(201).json({ review: newReview, rating: product.rating, reviewCount: product.reviewCount });
 });
 
@@ -681,7 +837,7 @@ app.get('/api/products/:id/reviews', (req, res) => {
 // ==========================================
 
 // Track download metric and increment product counter
-app.post('/api/products/:id/download', (req, res) => {
+app.post('/api/products/:id/download', async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -692,7 +848,7 @@ app.post('/api/products/:id/download', (req, res) => {
     version.downloads = (version.downloads || 0) + 1;
   }
 
-  saveData(db);
+  await saveData(db);
   res.json({
     success: true,
     downloadUrl: `/api/products/${product.id}/download-package`,
@@ -701,7 +857,7 @@ app.post('/api/products/:id/download', (req, res) => {
 });
 
 // Dedicated Real APK Streaming & Metric Logging Endpoint
-app.get('/api/products/:id/download-package', (req, res) => {
+app.get('/api/products/:id/download-package', async (req, res) => {
   // Enforce account creation or login to download apps
   const authenticatedUser = getAuthenticatedUser(req);
   if (!authenticatedUser) {
@@ -711,8 +867,13 @@ app.get('/api/products/:id/download-package', (req, res) => {
     });
   }
 
-  const db = readDb();
-  const product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
+  let db = readDb();
+  let product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
+  if (!product) {
+    await connectMongo({ force: true });
+    db = readDb();
+    product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
+  }
   if (!product) return res.status(404).json({ error: 'Product not found' });
 
   // Increment download count
@@ -721,7 +882,7 @@ app.get('/api/products/:id/download-package', (req, res) => {
   if (version) {
     version.downloads = (version.downloads || 0) + 1;
   }
-  saveData(db);
+  await saveData(db);
 
   // If product has an external URL (e.g. GitHub Releases, Firebase, Supabase, Google Drive, S3)
   if (product.apkUrl && (product.apkUrl.startsWith('http://') || product.apkUrl.startsWith('https://'))) {
@@ -837,21 +998,12 @@ app.get('/api/downloads/:filename', (req, res) => {
 
 app.get('/api/categories', (req, res) => {
   const db = readDb();
-  // Compute dynamic counts based on active products
-  const categoriesWithCounts = db.categories.map(c => ({
-    ...c,
-    appCount: db.products.filter(p => p.category.toLowerCase() === c.name.toLowerCase() && p.status === 'Published').length || c.appCount
-  }));
-  res.json({ categories: categoriesWithCounts });
+  res.json({ categories: computeCategoriesWithCounts(db) });
 });
 
 app.get('/api/collections', (req, res) => {
   const db = readDb();
-  const collectionsWithProducts = db.collections.map(col => ({
-    ...col,
-    products: db.products.filter(p => col.productIds.includes(p.id))
-  }));
-  res.json({ collections: collectionsWithProducts });
+  res.json({ collections: computeCollectionsWithProducts(db) });
 });
 
 app.get('/api/collections/:slug', (req, res) => {
@@ -859,7 +1011,9 @@ app.get('/api/collections/:slug', (req, res) => {
   const collection = db.collections.find(c => c.slug === req.params.slug);
   if (!collection) return res.status(404).json({ error: 'Collection not found' });
 
-  const products = db.products.filter(p => collection.productIds.includes(p.id));
+  const products = db.products
+    .filter(p => collection.productIds.includes(p.id))
+    .map(p => toProductSummary(p));
   res.json({ collection, products });
 });
 
@@ -868,7 +1022,9 @@ app.get('/api/publishers/:slug', (req, res) => {
   const publisher = db.publishers.find(p => p.slug === req.params.slug);
   if (!publisher) return res.status(404).json({ error: 'Publisher not found' });
 
-  const products = db.products.filter(p => p.developerId === publisher.id && p.status === 'Published');
+  const products = db.products
+    .filter(p => p.developerId === publisher.id && p.status === 'Published')
+    .map(p => toProductSummary(p));
   res.json({
     publisher: {
       ...publisher,
@@ -907,7 +1063,7 @@ app.get('/api/admin/metrics', (req, res) => {
     timeline: db.downloadsTimeline,
     recentProducts: db.products.slice(0, 10),
     pendingProducts,
-    categories: db.categories
+    categories: computeCategoriesWithCounts(db)
   });
 });
 
@@ -938,17 +1094,22 @@ app.post('/api/auth/send-otp', async (req, res) => {
   // Generate 6-digit OTP code
   const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 mins
-
-  pendingOtps.set(cleanEmail, {
+  const otpRecord = {
     code: otpCode,
     expiresAt,
     name: name ? name.trim() : '',
     password: password || '',
     type,
     createdAt: Date.now()
-  });
+  };
 
-  const sendRes = await sendOtpEmail(cleanEmail, otpCode, type);
+  pendingOtps.set(cleanEmail, otpRecord);
+
+  // Run Gmail SMTP delivery and cross-lambda MongoDB OTP persistence in parallel
+  const [sendRes] = await Promise.all([
+    sendOtpEmail(cleanEmail, otpCode, type),
+    saveOtpRecord(cleanEmail, otpRecord)
+  ]);
 
   return res.json({
     success: true,
@@ -959,7 +1120,7 @@ app.post('/api/auth/send-otp', async (req, res) => {
 });
 
 // Verify OTP & Complete Auth: POST /api/auth/verify-otp
-app.post('/api/auth/verify-otp', (req, res) => {
+app.post('/api/auth/verify-otp', async (req, res) => {
   const { email, code, name, password, isGoogle, avatar } = req.body || {};
   if (!email || !code) {
     return res.status(400).json({ error: 'Email and verification code are required.' });
@@ -968,13 +1129,17 @@ app.post('/api/auth/verify-otp', (req, res) => {
   const cleanEmail = email.toLowerCase().trim();
   const cleanCode = String(code).trim();
 
-  const record = pendingOtps.get(cleanEmail);
+  let record = pendingOtps.get(cleanEmail);
+  if (!record) {
+    record = await getOtpRecord(cleanEmail);
+  }
   if (!record) {
     return res.status(400).json({ error: 'No pending verification code found for this email. Please request a new code.' });
   }
 
   if (Date.now() > record.expiresAt) {
     pendingOtps.delete(cleanEmail);
+    await deleteOtpRecord(cleanEmail);
     return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
   }
 
@@ -1012,8 +1177,9 @@ app.post('/api/auth/verify-otp', (req, res) => {
     if (user.tokens.length > 10) user.tokens = user.tokens.slice(-10);
   }
 
-  saveData(db);
+  await saveData(db);
   pendingOtps.delete(cleanEmail);
+  await deleteOtpRecord(cleanEmail);
 
   return res.json({
     success: true,
@@ -1031,7 +1197,7 @@ app.post('/api/auth/verify-otp', (req, res) => {
 });
 
 // Google Instant / Callback Auth: POST /api/auth/google
-app.post('/api/auth/google', (req, res) => {
+app.post('/api/auth/google', async (req, res) => {
   const { email, name, avatar } = req.body || {};
   if (!email || !email.trim()) {
     return res.status(400).json({ error: 'Google email is required.' });
@@ -1048,7 +1214,7 @@ app.post('/api/auth/google', (req, res) => {
     user.tokens = user.tokens || [];
     user.tokens.push(token);
     if (user.tokens.length > 10) user.tokens = user.tokens.slice(-10);
-    saveData(db);
+    await saveData(db);
 
     return res.json({
       success: true,
@@ -1081,7 +1247,7 @@ app.post('/api/auth/google', (req, res) => {
   };
 
   db.users.push(user);
-  saveData(db);
+  await saveData(db);
 
   return res.json({
     success: true,
@@ -1099,7 +1265,7 @@ app.post('/api/auth/google', (req, res) => {
 });
 
 // User Register: POST /api/auth/register
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
   const { name, email, password } = req.body || {};
   if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Full name is required.' });
@@ -1136,7 +1302,7 @@ app.post('/api/auth/register', (req, res) => {
   };
 
   db.users.push(newUser);
-  saveData(db);
+  await saveData(db);
 
   return res.status(201).json({
     success: true,
@@ -1153,7 +1319,7 @@ app.post('/api/auth/register', (req, res) => {
 });
 
 // User Login: POST /api/auth/login
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
@@ -1165,7 +1331,6 @@ app.post('/api/auth/login', (req, res) => {
 
   let user = db.users.find(u => u.email.toLowerCase() === cleanEmail);
 
-
   if (!user || user.password !== password) {
     return res.status(401).json({ error: 'Invalid email or password. Please try again.' });
   }
@@ -1174,7 +1339,7 @@ app.post('/api/auth/login', (req, res) => {
   user.tokens = user.tokens || [];
   user.tokens.push(token);
   if (user.tokens.length > 10) user.tokens = user.tokens.slice(-10);
-  saveData(db);
+  await saveData(db);
 
   return res.json({
     success: true,
@@ -1200,7 +1365,7 @@ app.get('/api/auth/me', (req, res) => {
 });
 
 // User Logout: POST /api/auth/logout
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
   const authHeader = req.headers.authorization;
   let token = null;
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -1214,7 +1379,7 @@ app.post('/api/auth/logout', (req, res) => {
     const user = (db.users || []).find(u => u.tokens && u.tokens.includes(token));
     if (user) {
       user.tokens = user.tokens.filter(t => t !== token);
-      saveData(db);
+      await saveData(db);
     }
   }
 
@@ -1253,7 +1418,7 @@ app.get('/api/admin/pending', (req, res) => {
 });
 
 // Admin: POST /api/admin/products/:id/approve
-app.post('/api/admin/products/:id/approve', (req, res) => {
+app.post('/api/admin/products/:id/approve', async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -1261,12 +1426,12 @@ app.post('/api/admin/products/:id/approve', (req, res) => {
   product.status = 'Published';
   product.approvedAt = new Date().toISOString();
   product.reviewerNotes = req.body.notes || 'Approved for public distribution.';
-  saveData(db);
+  await saveData(db);
   res.json({ success: true, product });
 });
 
 // Admin: POST /api/admin/products/:id/reject
-app.post('/api/admin/products/:id/reject', (req, res) => {
+app.post('/api/admin/products/:id/reject', async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -1274,12 +1439,12 @@ app.post('/api/admin/products/:id/reject', (req, res) => {
   product.status = 'Rejected';
   product.rejectedAt = new Date().toISOString();
   product.rejectionReason = req.body.reason || 'Submission does not meet TobiyaStudio distribution requirements.';
-  saveData(db);
+  await saveData(db);
   res.json({ success: true, product });
 });
 
 // Admin: DELETE /api/admin/products/:id (Delete application from store)
-app.delete('/api/admin/products/:id', (req, res) => {
+app.delete('/api/admin/products/:id', async (req, res) => {
   const db = readDb();
   const prodIndex = (db.products || []).findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (prodIndex === -1) return res.status(404).json({ error: 'Product not found' });
@@ -1296,24 +1461,8 @@ app.delete('/api/admin/products/:id', (req, res) => {
   if (db.reviews) {
     db.reviews = db.reviews.filter(r => r.productId !== deleted.id);
   }
-  saveData(db);
+  await saveData(db);
   res.json({ success: true, message: `Product '${deleted.name}' deleted successfully.`, deletedId: deleted.id });
-});
-
-// Client / Developer: DELETE /api/products/:id
-app.delete('/api/products/:id', (req, res) => {
-  const db = readDb();
-  const prodIndex = (db.products || []).findIndex(p => p.id === req.params.id || p.slug === req.params.id);
-  if (prodIndex === -1) return res.status(404).json({ error: 'Product not found' });
-
-  const [deleted] = db.products.splice(prodIndex, 1);
-  if (db.collections) {
-    db.collections.forEach(col => {
-      col.productIds = (col.productIds || []).filter(id => id !== deleted.id && id !== deleted.slug);
-    });
-  }
-  saveData(db);
-  res.json({ success: true, message: `Product '${deleted.name}' deleted successfully.` });
 });
 
 // Admin: GET /api/admin/reviews (all reviews for moderation)
@@ -1332,7 +1481,7 @@ app.get('/api/admin/reviews', (req, res) => {
 });
 
 // Admin: DELETE /api/admin/reviews/:id (delete spam/inappropriate review)
-app.delete('/api/admin/reviews/:id', (req, res) => {
+app.delete('/api/admin/reviews/:id', async (req, res) => {
   const db = readDb();
   const reviewIndex = (db.reviews || []).findIndex(r => r.id === req.params.id);
   if (reviewIndex === -1) return res.status(404).json({ error: 'Review not found' });
@@ -1353,7 +1502,7 @@ app.delete('/api/admin/reviews/:id', (req, res) => {
     }
   }
 
-  saveData(db);
+  await saveData(db);
   res.json({ success: true, message: 'Review deleted successfully' });
 });
 
@@ -1403,7 +1552,7 @@ app.get('/api/admin/analytics', (req, res) => {
 
 // Multer upload endpoint with auto app size detection and APK metadata
 app.post('/api/upload', (req, res) => {
-  upload.single('file')(req, res, (err) => {
+  upload.single('file')(req, res, async (err) => {
     if (err) {
       console.error('[Upload Error]:', err);
       return res.status(400).json({ error: err.message || 'Error uploading file' });
@@ -1420,7 +1569,12 @@ app.post('/api/upload', (req, res) => {
     if (req.file.buffer) {
       if (isImage) {
         const mime = req.file.mimetype || 'image/png';
-        fileUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+        const connected = await ensureMongoConnection();
+        if (connected) {
+          fileUrl = await saveMediaBuffer(req.file.buffer, mime);
+        } else {
+          fileUrl = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+        }
       } else {
         const cleanName = (req.file.originalname || 'package.apk').replace(/[^a-zA-Z0-9.-]/g, '_');
         fileUrl = `/uploads/${subfolder}/${Date.now()}-${cleanName}`;
@@ -1461,38 +1615,43 @@ app.post('/api/upload', (req, res) => {
 
 // Multer upload endpoint for multiple screenshots
 app.post('/api/upload/multiple', (req, res) => {
-  upload.array('files', 12)(req, res, (err) => {
+  upload.array('files', 12)(req, res, async (err) => {
     if (err) {
       console.error('[Multiple Upload Error]:', err);
       return res.status(400).json({ error: err.message || 'Error uploading screenshots' });
     }
     if (!req.files || req.files.length === 0) return res.status(400).json({ error: 'No files uploaded' });
 
-    const results = req.files.map(file => {
-      const ext = path.extname(file.originalname || '').toLowerCase();
-      const isImage = (file.mimetype && file.mimetype.includes('image')) || ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'].includes(ext);
-      const subfolder = isImage ? 'images' : 'files';
-      let fileUrl;
-      if (file.buffer) {
-        if (isImage) {
-          const mime = file.mimetype || 'image/png';
-          fileUrl = `data:${mime};base64,${file.buffer.toString('base64')}`;
+    const connected = await ensureMongoConnection();
+    const results = await Promise.all(
+      req.files.map(async file => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        const isImage = (file.mimetype && file.mimetype.includes('image')) || ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif'].includes(ext);
+        const subfolder = isImage ? 'images' : 'files';
+        let fileUrl;
+        if (file.buffer) {
+          if (isImage) {
+            const mime = file.mimetype || 'image/png';
+            fileUrl = connected
+              ? await saveMediaBuffer(file.buffer, mime)
+              : `data:${mime};base64,${file.buffer.toString('base64')}`;
+          } else {
+            const cleanName = (file.originalname || 'file').replace(/[^a-zA-Z0-9.-]/g, '_');
+            fileUrl = `/uploads/${subfolder}/${Date.now()}-${cleanName}`;
+          }
         } else {
-          const cleanName = (file.originalname || 'file').replace(/[^a-zA-Z0-9.-]/g, '_');
-          fileUrl = `/uploads/${subfolder}/${Date.now()}-${cleanName}`;
+          fileUrl = `/uploads/${subfolder}/${file.filename}`;
         }
-      } else {
-        fileUrl = `/uploads/${subfolder}/${file.filename}`;
-      }
-      return {
-        url: fileUrl,
-        filename: file.filename || file.originalname,
-        originalName: file.originalname,
-        bytes: file.size,
-        fileSize: formatFileSize(file.size),
-        isImage
-      };
-    });
+        return {
+          url: fileUrl,
+          filename: file.filename || file.originalname,
+          originalName: file.originalname,
+          bytes: file.size,
+          fileSize: formatFileSize(file.size),
+          isImage
+        };
+      })
+    );
     res.json({ files: results });
   });
 });

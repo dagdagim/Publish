@@ -39,10 +39,14 @@ export function compressImage(file, maxWidth = 1080, maxHeight = 1920, quality =
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, width, height);
 
-      // Keep PNG format for logos/icons to preserve alpha transparency, JPEG for photos/screenshots
-      const isIconWithTransparency = file.type === 'image/png' && width <= 512 && height <= 512;
-      const outputType = isIconWithTransparency ? 'image/png' : 'image/jpeg';
-      const dataUrl = canvas.toDataURL(outputType, quality);
+      // Prefer WebP for both alpha transparency & dramatically smaller payloads (~20-45 KB vs 200+ KB PNG)
+      let outputType = 'image/webp';
+      let dataUrl = canvas.toDataURL(outputType, quality);
+      if (!dataUrl.startsWith('data:image/webp')) {
+        const isIconWithTransparency = file.type === 'image/png' && width <= 512 && height <= 512;
+        outputType = isIconWithTransparency ? 'image/png' : 'image/jpeg';
+        dataUrl = canvas.toDataURL(outputType, quality);
+      }
       resolve(dataUrl);
     };
 

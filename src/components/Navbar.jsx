@@ -52,20 +52,34 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch search suggestions
+  // Fetch search suggestions with 250ms debounce + abort support
   useEffect(() => {
-    if (searchTerm.trim().length > 1) {
-      fetch(`/api/products?search=${encodeURIComponent(searchTerm.trim())}&limit=5`)
+    const query = searchTerm.trim();
+    if (query.length <= 1) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/products?search=${encodeURIComponent(query)}&limit=5`, {
+        signal: controller.signal
+      })
         .then(res => res.json())
         .then(data => {
           setSuggestions(data.products || []);
           setShowSuggestions(true);
         })
-        .catch(() => setSuggestions([]));
-    } else {
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
+        .catch((err) => {
+          if (err.name !== 'AbortError') setSuggestions([]);
+        });
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchTerm]);
 
   const handleSearchSubmit = (e) => {

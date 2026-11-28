@@ -69,8 +69,6 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (adminUser) {
       fetchMetrics();
-      fetchAnalytics();
-      fetchAdminReviews();
     }
   }, [adminUser]);
 

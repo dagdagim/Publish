@@ -31,17 +31,15 @@ export default function ExplorePage() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([
-      fetch('/api/products?limit=20').then(r => r.json()),
-      fetch('/api/collections').then(r => r.json())
-    ])
-      .then(([prodData, colData]) => {
-        const all = prodData.products || [];
+    fetch('/api/explore')
+      .then(r => r.json())
+      .then((data) => {
+        const all = data.products || [];
         setFeaturedProducts(all.slice(0, 8));
         // Sort by download count for trending
         const sorted = [...all].sort((a, b) => (b.downloadCount || 0) - (a.downloadCount || 0));
         setTrendingProducts(sorted.slice(0, 5));
-        setCollections(colData.collections || []);
+        setCollections(data.collections || []);
         setLoading(false);
       })
       .catch(err => {

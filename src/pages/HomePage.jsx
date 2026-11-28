@@ -15,15 +15,12 @@ export default function HomePage() {
   const [downloadingProduct, setDownloadingProduct] = useState(null);
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/products/featured').then(r => r.json()),
-      fetch('/api/categories').then(r => r.json()),
-      fetch('/api/collections').then(r => r.json())
-    ])
-      .then(([featuredRes, catRes, colRes]) => {
+    fetch('/api/products/featured')
+      .then(r => r.json())
+      .then((featuredRes) => {
         setFeaturedData(featuredRes);
-        setCategories(catRes.categories || []);
-        setCollections(colRes.collections || []);
+        setCategories(featuredRes.categories || []);
+        setCollections(featuredRes.collections || []);
         setLoading(false);
       })
       .catch(err => {
