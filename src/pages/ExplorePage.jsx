@@ -324,7 +324,7 @@ export default function ExplorePage() {
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '14px', borderTop: '1px solid #F1F5F9', fontSize: '12.5px' }}>
                     <span style={{ color: '#475569', fontWeight: '600' }}>
-                      {col.productIds ? col.productIds.length : 4} Featured Apps
+                      {col.products?.length || 0} Featured Apps
                     </span>
                     <span style={{ color: '#2563EB', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       Open Shelf <ArrowRight size={13} />

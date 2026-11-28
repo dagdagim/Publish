@@ -133,7 +133,7 @@ export default function CollectionsPage() {
             </p>
 
             <div style={{ fontSize: '13px', color: '#2563EB', fontWeight: '600' }}>
-              View collection ({col.products ? col.products.length : 3} tools) →
+              View collection ({col.products?.length || 0} tools) →
             </div>
           </Link>
         ))}

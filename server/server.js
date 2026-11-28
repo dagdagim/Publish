@@ -222,23 +222,54 @@ function toProductSummary(p, { includeCover = false, maxScreenshots = 0 } = {}) 
 }
 
 function computeCategoriesWithCounts(db) {
+  const published = (db.products || []).filter(p => p.status === 'Published');
   return (db.categories || []).map(c => ({
     ...c,
-    appCount:
-      (db.products || []).filter(
-        p => p.category && p.category.toLowerCase() === c.name.toLowerCase() && p.status === 'Published'
-      ).length || c.appCount
+    appCount: published.filter(
+      p => p.category && p.category.trim().toLowerCase() === c.name.trim().toLowerCase()
+    ).length
   }));
 }
 
 function computeCollectionsWithProducts(db) {
-  const products = db.products || [];
-  return (db.collections || []).map(col => ({
-    ...col,
-    products: products
-      .filter(p => Array.isArray(col.productIds) && col.productIds.includes(p.id))
-      .map(p => toProductSummary(p))
-  }));
+  const products = (db.products || []).filter(p => p.status === 'Published');
+  const matchesCollection = (product, collection) => {
+    const category = String(product.category || '').trim().toLowerCase();
+    const tags = Array.isArray(product.tags) ? product.tags.map(tag => String(tag).toLowerCase()) : [];
+
+    switch (collection.slug) {
+      case 'featured-projects':
+      case 'developer-picks':
+        return product.isFeatured === true || tags.includes('developer-pick') || tags.includes('open-source');
+      case 'best-productivity-apps':
+        return category === 'productivity' && !product.isGame;
+      case 'new-releases':
+        return product.isLatest === true;
+      case 'games':
+        return product.isGame === true || category === 'games';
+      case 'business-tools':
+        return category === 'business';
+      default:
+        return false;
+    }
+  };
+
+  return (db.collections || []).map(collection => {
+    const configuredIds = Array.isArray(collection.productIds) ? collection.productIds : [];
+    const configuredProducts = products.filter(product =>
+      configuredIds.includes(product.id) || configuredIds.includes(product.slug)
+    );
+    const matchedProducts = configuredProducts.length > 0
+      ? configuredProducts
+      : products.filter(product => matchesCollection(product, collection));
+    const productSummaries = matchedProducts.map(product => toProductSummary(product));
+
+    return {
+      ...collection,
+      productIds: matchedProducts.map(product => product.id),
+      products: productSummaries
+    };
+  });
 }
 
 // Helper to get authenticated user from Request (Bearer header or query ?token=)
@@ -1008,13 +1039,10 @@ app.get('/api/collections', (req, res) => {
 
 app.get('/api/collections/:slug', (req, res) => {
   const db = readDb();
-  const collection = db.collections.find(c => c.slug === req.params.slug);
+  const collection = computeCollectionsWithProducts(db).find(c => c.slug === req.params.slug);
   if (!collection) return res.status(404).json({ error: 'Collection not found' });
 
-  const products = db.products
-    .filter(p => collection.productIds.includes(p.id))
-    .map(p => toProductSummary(p));
-  res.json({ collection, products });
+  res.json({ collection, products: collection.products });
 });
 
 app.get('/api/publishers/:slug', (req, res) => {
