@@ -182,7 +182,7 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Main Product Header */}
-      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: 'clamp(24px, 4vw, 36px) 0' }}>
+      <section className="pd-hero" style={{ borderBottom: '1px solid #E2E8F0', padding: 'clamp(24px, 4vw, 40px) 0' }}>
         <div className="container">
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '24px 32px', flexWrap: 'wrap' }}>
             <div className="pd-header-main">
@@ -202,13 +202,13 @@ export default function ProductDetailPage() {
                 </p>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px 14px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>
-                    <Star size={16} fill="#F59E0B" color="#F59E0B" />
-                    <span>{product.rating}</span>
-                    <span style={{ color: '#94A3B8', fontWeight: '400', fontSize: '13px' }}>
+                  <span className="rating-pill" style={{ fontSize: '13px' }}>
+                    <Star size={14} fill="#F59E0B" color="#F59E0B" />
+                    {Number(product.rating || 0).toFixed(1)}
+                    <span style={{ fontWeight: 500, color: '#B45309' }}>
                       ({product.reviewCount} reviews)
                     </span>
-                  </div>
+                  </span>
 
                   <span className="badge badge-platform">{product.platform}</span>
                   <span className="badge badge-gray">{product.category}</span>

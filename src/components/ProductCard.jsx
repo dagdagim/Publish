@@ -104,7 +104,7 @@ export default function ProductCard({ product }) {
             }}
           />
         </div>
-        <div className="product-card-info" style={{ paddingRight: '26px' }}>
+        <div className="product-card-info" style={{ paddingRight: '30px' }}>
           <h3 className="product-card-title">{product.name}</h3>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="badge badge-gray" style={{ fontSize: '11px', padding: '2px 6px' }}>
@@ -122,28 +122,24 @@ export default function ProductCard({ product }) {
       </p>
 
       <div className="product-card-meta">
-        <div className="product-card-rating">
-          <Star size={14} fill="#F59E0B" color="#F59E0B" />
-          <span>{Number(product.rating || 5.0).toFixed(1)}</span>
-          <span style={{ fontSize: '11px', color: '#94A3B8', fontWeight: '400' }}>
-            ({product.reviewCount || 1})
-          </span>
-        </div>
+        <span className="rating-pill">
+          <Star size={13} fill="#F59E0B" color="#F59E0B" />
+          {Number(product.rating || 5.0).toFixed(1)}
+          <span style={{ fontWeight: 500, color: '#B45309' }}>({product.reviewCount || 1})</span>
+        </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           {formattedDownloads && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
-              <Download size={11} /> {formattedDownloads}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', color: '#64748B', fontWeight: '600' }}>
+              <Download size={12} /> {formattedDownloads}
             </span>
           )}
 
           {product.isWebApp ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', color: '#2563EB', fontWeight: '600' }}>
-              Web <ExternalLink size={12} />
-            </span>
+            <span className="card-cta">Open <ExternalLink size={12} /></span>
           ) : (
-            <span className="product-card-version">
-              {product.fileSize || `v${product.version || '1.0'}`}
+            <span className="card-cta">
+              Get{product.fileSize ? <span style={{ fontWeight: 500, opacity: 0.8 }}> · {product.fileSize}</span> : null}
             </span>
           )}
         </div>

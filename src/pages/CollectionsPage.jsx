@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Layers, Sparkles, TrendingUp, Gamepad2, Briefcase, Code2, ArrowLeft } from 'lucide-react';
+import { Layers, Sparkles, TrendingUp, Gamepad2, Briefcase, Code2, ArrowLeft, ArrowRight } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 
 export default function CollectionsPage() {
@@ -38,6 +38,15 @@ export default function CollectionsPage() {
         });
     }
   }, [slug]);
+
+  const collectionTints = {
+    'best-productivity-apps': '#2563EB',
+    'new-releases': '#7C3AED',
+    'games': '#EA580C',
+    'business-tools': '#059669',
+    'developer-picks': '#D97706',
+    'featured-projects': '#0284C7'
+  };
 
   const collectionIcons = {
     'best-productivity-apps': <TrendingUp size={24} color="#2563EB" />,
@@ -101,7 +110,8 @@ export default function CollectionsPage() {
   return (
     <div className="container" style={{ paddingTop: '40px', paddingBottom: '80px' }}>
       <div style={{ marginBottom: '36px' }}>
-        <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '8px' }}>
+        <span className="eyebrow">Curated</span>
+        <h1 style={{ fontSize: 'clamp(26px, 5.5vw, 36px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.025em', marginBottom: '8px' }}>
           Curated Collections
         </h1>
         <p style={{ fontSize: '16px', color: '#64748B' }}>
@@ -114,14 +124,14 @@ export default function CollectionsPage() {
           <Link
             key={col.id}
             to={`/collections/${col.slug}`}
-            className="card card-interactive"
-            style={{ display: 'flex', flexDirection: 'column', padding: '24px' }}
+            className="collection-card"
+            style={{ '--tint': collectionTints[col.slug] || '#2563EB', padding: '24px' }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '18px' }}>
+              <span className="collection-card-icon" style={{ width: '48px', height: '48px' }}>
                 {collectionIcons[col.slug] || <Layers size={24} color="#2563EB" />}
-              </div>
-              <span className="badge badge-gray">{col.badge}</span>
+              </span>
+              {col.badge && <span className="badge badge-gray">{col.badge}</span>}
             </div>
 
             <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#0F172A', marginBottom: '8px' }}>
@@ -132,9 +142,9 @@ export default function CollectionsPage() {
               {col.description}
             </p>
 
-            <div style={{ fontSize: '13px', color: '#2563EB', fontWeight: '600' }}>
-              View collection ({col.products?.length || 0} tools) →
-            </div>
+            <span className="collection-card-link">
+              View collection · {col.products?.length || 0} {(col.products?.length || 0) === 1 ? 'tool' : 'tools'} <ArrowRight size={14} />
+            </span>
           </Link>
         ))}
       </div>

@@ -335,7 +335,7 @@ export default function AppsPage() {
 
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
               gap: '16px'
             }}>
               {topRankedApps.map((app, index) => (
@@ -348,7 +348,7 @@ export default function AppsPage() {
                     border: '1px solid #E2E8F0',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '14px',
+                    gap: '12px',
                     boxShadow: 'var(--shadow-xs)',
                     position: 'relative',
                     overflow: 'hidden'
@@ -356,11 +356,18 @@ export default function AppsPage() {
                 >
                   {/* Rank Badge */}
                   <div style={{
-                    fontSize: '18px',
+                    fontFamily: 'var(--font-heading)',
+                    fontSize: '15px',
                     fontWeight: '800',
-                    color: index === 0 ? '#D97706' : index === 1 ? '#475569' : index === 2 ? '#B45309' : '#94A3B8',
-                    width: '24px',
-                    textAlign: 'center',
+                    color: index === 0 ? '#B45309' : index === 1 ? '#475569' : index === 2 ? '#9A3412' : '#64748B',
+                    backgroundColor: index === 0 ? '#FEF3C7' : index === 1 ? '#F1F5F9' : index === 2 ? '#FFEDD5' : '#F8FAFC',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    alignSelf: 'flex-start',
                     flexShrink: 0
                   }}>
                     #{index + 1}
@@ -381,41 +388,36 @@ export default function AppsPage() {
                         fontSize: '14.5px',
                         fontWeight: '700',
                         color: '#0F172A',
-                        whiteSpace: 'nowrap',
+                        lineHeight: 1.3,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
                         overflow: 'hidden',
-                        textOverflow: 'ellipsis',
                         marginBottom: '3px'
                       }}>
                         {app.name}
                       </h4>
                     </Link>
-                    <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '4px' }}>
-                      {app.category} • {app.fileSize}
+                    <div style={{ fontSize: '12px', color: '#64748B', marginBottom: '8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {app.category}{app.fileSize ? ` · ${app.fileSize}` : ''}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#0F172A', fontWeight: '600' }}>
-                      <Star size={13} fill="#F59E0B" color="#F59E0B" />
-                      <span>{Number(app.rating).toFixed(1)}</span>
-                      <span style={{ color: '#94A3B8', fontWeight: '400' }}>({app.reviewCount})</span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                      <span className="rating-pill">
+                        <Star size={12} fill="#F59E0B" color="#F59E0B" />
+                        {Number(app.rating).toFixed(1)}
+                        <span style={{ fontWeight: 500, color: '#B45309' }}>({app.reviewCount})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadApp(app)}
+                        className="btn btn-primary btn-sm"
+                        style={{ borderRadius: '999px', padding: '6px 14px', fontSize: '12.5px' }}
+                        aria-label={`Download ${app.name} APK`}
+                      >
+                        <Download size={14} /> Get
+                      </button>
                     </div>
                   </div>
-
-                  {/* Quick Download Button */}
-                  <button
-                    onClick={() => handleDownloadApp(app)}
-                    className="btn btn-primary btn-sm"
-                    style={{
-                      borderRadius: '10px',
-                      padding: '8px 12px',
-                      fontSize: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      flexShrink: 0
-                    }}
-                    title={`Download ${app.name} APK`}
-                  >
-                    <Download size={14} /> Get APK
-                  </button>
                 </div>
               ))}
             </div>

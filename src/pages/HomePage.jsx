@@ -1,22 +1,122 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Star, Download, ArrowRight, CheckSquare, GraduationCap, Briefcase, Heart, Coins, Sprout, Gamepad2, Film, Wrench, Cpu, Code2, Sparkles, TrendingUp, Layers } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Star, Download, ArrowRight, CheckSquare, GraduationCap, Briefcase, Heart, Coins, Sprout,
+  Gamepad2, Film, Wrench, Cpu, Code2, Sparkles, TrendingUp, Layers, Search, Smartphone,
+  Globe, ShieldCheck, BadgeCheck, Zap, RefreshCw, ChevronRight
+} from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import { PhoneMockup, LaptopMockup } from '../components/DeviceMockup';
 import DownloadModal from '../components/DownloadModal';
 import { useAuth } from '../context/AuthContext';
 
+const FALLBACK_ICON = '/assets/icons/kpi-tracker.svg';
+
+const CATEGORY_STYLES = {
+  'productivity': { icon: CheckSquare, color: '#2563EB' },
+  'education': { icon: GraduationCap, color: '#4F46E5' },
+  'business': { icon: Briefcase, color: '#059669' },
+  'health-fitness': { icon: Heart, color: '#E11D48' },
+  'finance': { icon: Coins, color: '#D97706' },
+  'agriculture': { icon: Sprout, color: '#16A34A' },
+  'games': { icon: Gamepad2, color: '#EA580C' },
+  'entertainment': { icon: Film, color: '#7C3AED' },
+  'utilities': { icon: Wrench, color: '#0284C7' },
+  'ai-technology': { icon: Cpu, color: '#0D9488' }
+};
+
+const COLLECTION_STYLES = {
+  'best-productivity-apps': { icon: TrendingUp, color: '#2563EB' },
+  'new-releases': { icon: Sparkles, color: '#7C3AED' },
+  'games': { icon: Gamepad2, color: '#EA580C' },
+  'business-tools': { icon: Briefcase, color: '#059669' },
+  'developer-picks': { icon: Code2, color: '#D97706' },
+  'featured-projects': { icon: Layers, color: '#0284C7' }
+};
+
+function SectionHeader({ eyebrow, title, subtitle, to, linkLabel = 'View all' }) {
+  return (
+    <div className="section-header">
+      <div>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h2 className="section-title">{title}</h2>
+        {subtitle && <p className="section-subtitle">{subtitle}</p>}
+      </div>
+      {to && (
+        <Link to={to} className="section-link">
+          {linkLabel} <ArrowRight size={15} />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function EmptyPublishState({ message, cta }) {
+  return (
+    <div className="state-card" style={{ maxWidth: 'none', padding: '32px 24px', borderStyle: 'dashed', boxShadow: 'none' }}>
+      <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '14px' }}>{message}</p>
+      <Link to="/developer" className="btn btn-primary btn-sm">{cta}</Link>
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-label="Loading the catalog">
+      <section className="hero">
+        <div className="hero-bg" aria-hidden="true" />
+        <div className="container">
+          <span className="skeleton" style={{ width: '180px', height: '28px', borderRadius: '999px' }} />
+          <span className="skeleton" style={{ width: 'min(560px, 100%)', height: '52px', marginTop: '20px' }} />
+          <span className="skeleton" style={{ width: 'min(420px, 90%)', height: '52px', marginTop: '10px' }} />
+          <span className="skeleton" style={{ width: 'min(520px, 100%)', height: '18px', marginTop: '22px' }} />
+          <span className="skeleton" style={{ width: 'min(560px, 100%)', height: '56px', marginTop: '28px', borderRadius: '999px' }} />
+        </div>
+      </section>
+      <section className="section">
+        <div className="container">
+          <span className="skeleton" style={{ width: '200px', height: '26px', marginBottom: '24px' }} />
+          <div className="grid-4">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="product-card" style={{ gap: '12px' }}>
+                <div style={{ display: 'flex', gap: '14px' }}>
+                  <span className="skeleton" style={{ width: '56px', height: '56px', borderRadius: '14px', flexShrink: 0 }} />
+                  <div style={{ flex: 1 }}>
+                    <span className="skeleton" style={{ width: '70%', height: '16px' }} />
+                    <span className="skeleton" style={{ width: '45%', height: '14px', marginTop: '8px' }} />
+                  </div>
+                </div>
+                <span className="skeleton" style={{ width: '100%', height: '14px' }} />
+                <span className="skeleton" style={{ width: '80%', height: '14px' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <span className="sr-only">Loading the TobiyaStudio catalog…</span>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { requireAuth } = useAuth();
+  const navigate = useNavigate();
   const [featuredData, setFeaturedData] = useState(null);
   const [categories, setCategories] = useState([]);
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [downloadingProduct, setDownloadingProduct] = useState(null);
+  const [heroQuery, setHeroQuery] = useState('');
 
-  useEffect(() => {
+  const loadHome = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     fetch('/api/products/featured')
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((featuredRes) => {
         setFeaturedData(featuredRes);
         setCategories(featuredRes.categories || []);
@@ -25,196 +125,168 @@ export default function HomePage() {
       })
       .catch(err => {
         console.error('Error loading homepage data:', err);
+        setLoadError(true);
         setLoading(false);
       });
   }, []);
 
-  const categoryIcons = {
-    'productivity': <CheckSquare size={20} color="#2563EB" />,
-    'education': <GraduationCap size={20} color="#4F46E5" />,
-    'business': <Briefcase size={20} color="#059669" />,
-    'health-fitness': <Heart size={20} color="#DC2626" />,
-    'finance': <Coins size={20} color="#D97706" />,
-    'agriculture': <Sprout size={20} color="#16A34A" />,
-    'games': <Gamepad2 size={20} color="#EA580C" />,
-    'entertainment': <Film size={20} color="#7C3AED" />,
-    'utilities': <Wrench size={20} color="#0284C7" />,
-    'ai-technology': <Cpu size={20} color="#0D9488" />
+  useEffect(() => { loadHome(); }, [loadHome]);
+
+  const handleHeroSearch = (e) => {
+    e.preventDefault();
+    const q = heroQuery.trim();
+    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
   };
 
-  const collectionIcons = {
-    'best-productivity-apps': <TrendingUp size={22} color="#2563EB" />,
-    'new-releases': <Sparkles size={22} color="#4F46E5" />,
-    'games': <Gamepad2 size={22} color="#DC2626" />,
-    'business-tools': <Briefcase size={22} color="#059669" />,
-    'developer-picks': <Code2 size={22} color="#D97706" />,
-    'featured-projects': <Layers size={22} color="#2563EB" />
-  };
+  if (loading) return <HomeSkeleton />;
 
-  if (loading || !featuredData) {
+  if (loadError || !featuredData) {
     return (
-      <div role="status" aria-live="polite" style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
-        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-        <p style={{ marginTop: '16px', fontSize: '14px' }}>Loading TobiyaStudio directory...</p>
+      <div className="container" style={{ paddingTop: '80px', paddingBottom: '80px' }}>
+        <div className="state-card" role="alert">
+          <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: '#EFF6FF', color: '#2563EB', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
+            <RefreshCw size={26} />
+          </div>
+          <h2 style={{ fontSize: '20px', marginBottom: '8px' }}>We couldn’t load the catalog</h2>
+          <p style={{ fontSize: '14.5px', color: '#64748B', marginBottom: '22px' }}>
+            Check your connection and try again. Your saved apps are safe.
+          </p>
+          <button type="button" onClick={loadHome} className="btn btn-primary">
+            <RefreshCw size={16} /> Try again
+          </button>
+        </div>
       </div>
     );
   }
 
   const featured = featuredData.featuredProduct;
+  const totalProducts = categories.reduce((sum, c) => sum + (Number(c.appCount) || 0), 0);
+  const latest = featuredData.latestReleases || [];
+  const popular = featuredData.popularProducts || [];
 
   return (
     <div>
-      {/* 1. HERO SECTION */}
-      <section style={{
-        padding: '56px 0 64px',
-        backgroundColor: '#FFFFFF',
-        borderBottom: '1px solid #F1F5F9'
-      }}>
-        <div className="container r-grid r-collapse-lg" style={{
-          '--cols': '1.1fr 0.9fr',
-          alignItems: 'center',
-          gap: '40px 48px'
-        }}>
-          <div>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: '#EFF6FF',
-              color: '#2563EB',
-              padding: '4px 12px',
-              borderRadius: '9999px',
-              fontSize: '12.5px',
-              fontWeight: '700',
-              marginBottom: '20px',
-              border: '1px solid #DBEAFE'
-            }}>
-              <span style={{ width: '6px', height: '6px', backgroundColor: '#2563EB', borderRadius: '50%' }} />
-              Discover
-            </div>
+      {/* 1. HERO — search-first */}
+      <section className="hero">
+        <div className="hero-bg" aria-hidden="true" />
+        <div className="container r-grid r-collapse-lg hero-grid" style={{ '--cols': '1.1fr 0.9fr' }}>
+          <div className="hero-copy">
+            <span className="eyebrow-pill">
+              <span className="eyebrow-pill-dot"><Sparkles size={12} /></span>
+              Apps · Games · Web Apps
+            </span>
 
-            <h1 style={{
-              fontSize: 'clamp(32px, 7vw, 48px)',
-              fontWeight: '800',
-              letterSpacing: '-0.03em',
-              color: '#0F172A',
-              lineHeight: '1.15',
-              marginBottom: '18px'
-            }}>
-              Discover software <br />worth using.
+            <h1 className="hero-title">
+              Discover software <br />
+              <span className="text-gradient">worth using.</span>
             </h1>
 
-            <p style={{
-              fontSize: 'clamp(15px, 2.2vw, 17px)',
-              color: '#475569',
-              lineHeight: '1.6',
-              maxWidth: '520px',
-              marginBottom: '32px'
-            }}>
-              Explore mobile apps, web applications, games and digital products — all in one curated place.
+            <p className="hero-lead">
+              Explore verified mobile apps, web applications, games and digital products, all in one curated place.
             </p>
 
-            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-              <Link to="/explore" className="btn btn-primary btn-lg" id="hero-explore-btn">
-                Explore Products
-              </Link>
-              <Link to="/web" className="btn btn-secondary btn-lg" id="hero-webapps-btn">
-                View Web Apps
-              </Link>
+            <form className="hero-search" role="search" onSubmit={handleHeroSearch}>
+              <Search size={20} aria-hidden="true" />
+              <input
+                type="search"
+                value={heroQuery}
+                onChange={(e) => setHeroQuery(e.target.value)}
+                placeholder="Search apps & games…"
+                aria-label="Search apps, games and web apps"
+                id="hero-search-input"
+              />
+              <button type="submit" className="btn btn-primary" id="hero-search-btn">
+                Search
+              </button>
+            </form>
+
+            <div className="hero-chips">
+              <span className="hero-chips-label">Browse:</span>
+              <Link to="/apps" className="chip" id="hero-explore-btn"><Smartphone size={15} /> Android apps</Link>
+              <Link to="/games" className="chip"><Gamepad2 size={15} /> Games</Link>
+              <Link to="/web" className="chip" id="hero-webapps-btn"><Globe size={15} /> Web apps</Link>
+              <Link to="/collections" className="chip"><Layers size={15} /> Collections</Link>
             </div>
+
+            <ul className="hero-trust">
+              <li><BadgeCheck size={17} /> Verified publishers</li>
+              <li><ShieldCheck size={17} /> Inspected packages</li>
+              <li><Zap size={17} /> Direct downloads</li>
+            </ul>
           </div>
 
-          {/* Device Showcase (Phone showing KPI Tracker + Laptop showing Agribusiness Platform) */}
-          <div className="hero-devices" aria-hidden="true">
-            {/* Phone Mockup overlapping slightly */}
-            <div className="hero-phone">
-              <PhoneMockup
-                src="/assets/screenshots/football-quiz-1.svg"
-                title="Football Quiz"
-                width={190}
-              />
+          <div className="hero-visual">
+            <div className="hero-devices" aria-hidden="true">
+              <div className="hero-phone">
+                <PhoneMockup src="/assets/screenshots/football-quiz-1.svg" title="Football Quiz" width={190} />
+              </div>
+              <div className="hero-laptop">
+                <LaptopMockup src="/assets/screenshots/agribusiness-1.svg" title="Agribusiness Platform" width={360} />
+              </div>
             </div>
 
-            {/* Laptop Mockup */}
-            <div className="hero-laptop">
-              <LaptopMockup
-                src="/assets/screenshots/agribusiness-1.svg"
-                title="Agribusiness Platform"
-                width={360}
-              />
-            </div>
+            {totalProducts > 0 && (
+              <div className="hero-stat-card">
+                <span className="hero-stat-icon"><Layers size={18} /></span>
+                <div>
+                  <div className="hero-stat-value">{totalProducts} products</div>
+                  <div className="hero-stat-label">across {categories.length} categories</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* 2. FEATURED SPOTLIGHT OR DEVELOPER SHOWCASE */}
-      <section className="section" style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+      {/* 2. FEATURED SPOTLIGHT */}
+      <section className="section surface-band" style={{ borderTop: 'none' }}>
         <div className="container">
           {featured ? (
-            <div>
-              <div className="section-header">
-                <div>
-                  <span style={{ fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#2563EB', display: 'block', marginBottom: '4px' }}>
-                    Featured Spotlight
-                  </span>
-                  <h2 className="section-title">Featured Product</h2>
-                </div>
-                <Link to="/explore" className="section-link">
-                  View all <ArrowRight size={15} />
-                </Link>
-              </div>
+            <>
+              <SectionHeader eyebrow="Featured spotlight" title="Featured Product" to="/explore" />
 
-              <div className="featured-card r-grid r-collapse-lg" style={{
-                '--cols': '1fr 1.3fr',
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #E2E8F0',
-                borderRadius: '24px',
-                gap: '28px 40px',
-                alignItems: 'center',
-                boxShadow: 'var(--shadow-sm)'
-              }}>
-                {/* Left Info Column */}
+              <div className="featured-card r-grid r-collapse-lg" style={{ '--cols': '1fr 1.3fr', gap: '28px 40px', alignItems: 'center' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '18px', minWidth: 0 }}>
                     <img
-                      src={featured.icon || '/assets/icons/agrivoice.svg'}
+                      src={featured.icon || FALLBACK_ICON}
                       alt={`${featured.name} icon`}
-                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
-                      style={{ width: '64px', height: '64px', flexShrink: 0, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)', objectFit: 'cover' }}
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = FALLBACK_ICON; }}
+                      style={{ width: '68px', height: '68px', flexShrink: 0, borderRadius: '18px', border: '1px solid rgba(15,23,42,0.06)', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <h3 style={{ fontSize: 'clamp(20px, 4.5vw, 26px)', overflowWrap: 'anywhere', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+                      <h3 style={{ fontSize: 'clamp(20px, 4.5vw, 26px)', fontWeight: '800', letterSpacing: '-0.02em', overflowWrap: 'anywhere' }}>
                         {featured.name}
                       </h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px 10px', marginTop: '4px', flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13.5px', fontWeight: '700', color: '#0F172A' }}>
-                          <Star size={15} fill="#F59E0B" color="#F59E0B" />
-                          <span>{featured.rating || 5.0}</span>
-                          <span style={{ color: '#94A3B8', fontWeight: '400' }}>({featured.reviewCount || 0} reviews)</span>
-                        </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px 8px', marginTop: '6px', flexWrap: 'wrap' }}>
+                        <span className="rating-pill">
+                          <Star size={13} fill="#F59E0B" color="#F59E0B" />
+                          {Number(featured.rating || 5).toFixed(1)}
+                          <span style={{ fontWeight: 500, color: '#B45309' }}>({featured.reviewCount || 0})</span>
+                        </span>
                         <span className="badge badge-platform">{featured.platform}</span>
                         <span className="badge badge-gray">{featured.category}</span>
                       </div>
                     </div>
                   </div>
 
-                  <p style={{ fontSize: '15px', color: '#475569', lineHeight: '1.6', marginBottom: '24px' }}>
-                    {featured.shortDescription || (featured.description ? featured.description.slice(0, 160) + '...' : 'Available on TobiyaStudio.')}
+                  <p style={{ fontSize: '15px', color: '#475569', lineHeight: '1.65', marginBottom: '24px' }}>
+                    {featured.shortDescription || (featured.description ? featured.description.slice(0, 160) + '…' : 'Available on TobiyaStudio.')}
                   </p>
 
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <Link to={`/product/${featured.slug}`} className="btn btn-primary" id="featured-view-btn">
-                      View Product
+                      View Product <ArrowRight size={16} />
                     </Link>
                     {featured.apkUrl && (
                       <button
+                        type="button"
                         onClick={() => requireAuth(() => setDownloadingProduct(featured), {
                           tab: 'register',
                           prompt: `Create an account or log in to download ${featured.name} APK.`
                         })}
-                        className="btn btn-outline"
+                        className="btn btn-secondary"
                         id="featured-download-btn"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                       >
                         <Download size={15} /> Download APK ({featured.fileSize || 'Package'})
                       </button>
@@ -222,37 +294,19 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Right Showcase */}
                 <div className="featured-shots">
                   {(featured.screenshots && featured.screenshots.length > 0 ? featured.screenshots : [featured.coverImage || featured.icon]).slice(0, 3).map((sc, idx) => (
-                    <PhoneMockup key={idx} src={sc} title={featured.name} width={idx === 1 ? 175 : 165} style={idx === 1 ? { transform: 'scale(1.04)', zIndex: 2 } : {}} />
+                    <PhoneMockup key={idx} src={sc} title={featured.name} width={idx === 1 ? 175 : 165} style={idx === 1 ? { transform: 'translateY(-10px)', zIndex: 2 } : {}} />
                   ))}
                 </div>
               </div>
-            </div>
+            </>
           ) : (
-            <div style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #E2E8F0',
-              borderRadius: '24px',
-              padding: 'clamp(32px, 6vw, 48px) clamp(20px, 5vw, 36px)',
-              textAlign: 'center',
-              boxShadow: 'var(--shadow-sm)'
-            }}>
-              <div style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '16px',
-                backgroundColor: '#EFF6FF',
-                color: '#2563EB',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '16px'
-              }}>
+            <div className="state-card" style={{ maxWidth: 'none', padding: 'clamp(32px, 6vw, 48px) clamp(20px, 5vw, 36px)' }}>
+              <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: '#EFF6FF', color: '#2563EB', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
                 <Sparkles size={28} />
               </div>
-              <h3 style={{ fontSize: '24px', fontWeight: '800', color: '#0F172A', marginBottom: '8px' }}>
+              <h3 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '8px' }}>
                 Launch Your App on TobiyaStudio
               </h3>
               <p style={{ fontSize: '15px', color: '#64748B', maxWidth: '540px', margin: '0 auto 24px', lineHeight: '1.6' }}>
@@ -269,146 +323,109 @@ export default function HomePage() {
       {/* 3. LATEST RELEASES */}
       <section className="section">
         <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Latest Releases</h2>
-              <p className="section-subtitle">Newly updated applications and tools available across platforms.</p>
-            </div>
-            <Link to="/explore" className="section-link">
-              View all <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          {featuredData.latestReleases && featuredData.latestReleases.length > 0 ? (
+          <SectionHeader
+            eyebrow="Fresh"
+            title="Latest Releases"
+            subtitle="Newly updated applications and tools available across platforms."
+            to="/explore"
+          />
+          {latest.length > 0 ? (
             <div className="grid-4">
-              {featuredData.latestReleases.slice(0, 4).map(product => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+              {latest.slice(0, 4).map(product => <ProductCard key={product.id} product={product} />)}
             </div>
           ) : (
-            <div style={{ padding: '32px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '16px', border: '1px dashed #CBD5E1' }}>
-              <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '12px' }}>No releases published yet in this category.</p>
-              <Link to="/developer" className="btn btn-primary btn-sm">
-                Publish an App
-              </Link>
-            </div>
+            <EmptyPublishState message="No releases published yet." cta="Publish an App" />
           )}
         </div>
       </section>
 
       {/* 4. POPULAR PRODUCTS */}
-      <section className="section" style={{ backgroundColor: '#F8FAFC', borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0' }}>
+      <section className="section surface-band">
         <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Popular Products</h2>
-              <p className="section-subtitle">Most downloaded and highest-rated tools by our community.</p>
-            </div>
-            <Link to="/explore?sort=popular" className="section-link">
-              View all <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          {featuredData.popularProducts && featuredData.popularProducts.length > 0 ? (
+          <SectionHeader
+            eyebrow="Trending"
+            title="Popular Products"
+            subtitle="Most downloaded and highest-rated tools in our community."
+            to="/explore?sort=popular"
+          />
+          {popular.length > 0 ? (
             <div className="grid-4">
-              {featuredData.popularProducts.slice(0, 4).map(product => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+              {popular.slice(0, 4).map(product => <ProductCard key={product.id} product={product} />)}
             </div>
           ) : (
-            <div style={{ padding: '32px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '16px', border: '1px dashed #CBD5E1' }}>
-              <p style={{ color: '#64748B', fontSize: '14px', marginBottom: '12px' }}>Be the first developer to publish an app on TobiyaStudio.</p>
-              <Link to="/developer" className="btn btn-primary btn-sm">
-                Deploy an App
-              </Link>
-            </div>
+            <EmptyPublishState message="Be the first developer to publish an app on TobiyaStudio." cta="Deploy an App" />
           )}
         </div>
       </section>
 
       {/* 5. BROWSE BY CATEGORY */}
-      <section className="section">
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Browse by Category</h2>
-              <p className="section-subtitle">Find software tailored to your workflows, hobbies, and business needs.</p>
+      {categories.length > 0 && (
+        <section className="section">
+          <div className="container">
+            <SectionHeader
+              eyebrow="Categories"
+              title="Browse by Category"
+              subtitle="Find software tailored to your workflows, hobbies, and business needs."
+            />
+            <div className="category-grid">
+              {categories.map(cat => {
+                const style = CATEGORY_STYLES[cat.slug] || { icon: Layers, color: '#2563EB' };
+                const Icon = style.icon;
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/search?category=${encodeURIComponent(cat.name)}`}
+                    className="category-tile"
+                    style={{ '--tint': style.color }}
+                  >
+                    <span className="category-tile-icon"><Icon size={22} /></span>
+                    <span style={{ minWidth: 0 }}>
+                      <span className="category-tile-name" style={{ display: 'block' }}>{cat.name}</span>
+                      <span className="category-tile-count">
+                        {cat.appCount} {cat.appCount === 1 ? 'product' : 'products'}
+                      </span>
+                    </span>
+                    <ChevronRight size={18} className="category-tile-arrow" aria-hidden="true" />
+                  </Link>
+                );
+              })}
             </div>
           </div>
+        </section>
+      )}
 
-          <div className="grid-5">
-            {categories.map(cat => (
-              <Link
-                key={cat.id}
-                to={`/search?category=${encodeURIComponent(cat.name)}`}
-                className="card card-interactive"
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  padding: '24px 16px',
-                  borderRadius: '16px'
-                }}
-              >
-                <div style={{
-                  width: '48px',
-                  height: '48px',
-                  borderRadius: '12px',
-                  backgroundColor: '#EFF6FF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '14px'
-                }}>
-                  {categoryIcons[cat.slug] || <Layers size={20} color="#2563EB" />}
-                </div>
-                <h3 style={{ fontSize: '14.5px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
-                  {cat.name}
-                </h3>
-                <span style={{ fontSize: '12px', color: '#94A3B8' }}>
-                  {cat.appCount} {cat.appCount === 1 ? 'product' : 'products'}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 6. CURATED ECOSYSTEM SHOWCASE BANNER */}
-      <section style={{ padding: '20px 0 48px' }}>
+      {/* 6. CURATED STORE BANNER */}
+      <section style={{ padding: '8px 0 56px' }}>
         <div className="container">
           <div className="cta-banner r-grid r-collapse-md" style={{
             '--cols': '1.2fr 0.8fr',
             backgroundColor: '#0F172A',
-            borderRadius: '24px',
+            borderRadius: '28px',
             alignItems: 'center',
             gap: '32px 40px',
             color: '#FFFFFF',
-            position: 'relative',
-            overflow: 'hidden',
-            border: '1px solid #1E293B'
+            border: '1px solid #1E293B',
+            boxShadow: 'var(--shadow-xl)'
           }}>
             <div>
-              <span className="badge badge-accent" style={{ marginBottom: '14px', backgroundColor: 'rgba(37, 99, 235, 0.2)', color: '#93C5FD', borderColor: '#1E40AF' }}>
+              <span className="badge badge-accent" style={{ marginBottom: '14px', backgroundColor: 'rgba(37, 99, 235, 0.2)', color: '#BFDBFE', borderColor: 'rgba(147, 197, 253, 0.35)' }}>
                 Curated Software Store
               </span>
-              <h2 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#FFFFFF', marginBottom: '12px', letterSpacing: '-0.02em' }}>
-                Explore Verified Apps & Games
+              <h2 style={{ fontSize: 'clamp(24px, 5.5vw, 34px)', fontWeight: '800', color: '#FFFFFF', marginBottom: '12px', letterSpacing: '-0.025em' }}>
+                Explore Verified Apps &amp; Games
               </h2>
-              <p style={{ fontSize: '16px', color: '#94A3B8', lineHeight: '1.6', marginBottom: '28px', maxWidth: '480px' }}>
-                Experience lightning fast APK downloads, verified package integrity, and modern responsive web applications carefully curated for performance.
+              <p style={{ fontSize: '16px', color: '#CBD5E1', lineHeight: '1.65', marginBottom: '28px', maxWidth: '480px' }}>
+                Fast APK downloads, verified package integrity, and modern web applications, carefully curated for performance.
               </p>
               <Link to="/explore" className="btn btn-primary btn-lg" id="home-explore-curated-btn">
                 Browse Full Catalog <ArrowRight size={16} />
               </Link>
             </div>
 
-            {/* Clean Ecosystem Graphic */}
-            <div style={{
-              backgroundColor: '#020617',
-              borderRadius: '14px',
-              border: '1px solid #1E293B',
+            <div aria-hidden="true" style={{
+              backgroundColor: 'rgba(2, 6, 23, 0.75)',
+              borderRadius: '16px',
+              border: '1px solid rgba(148, 163, 184, 0.2)',
               padding: '20px',
               fontFamily: 'var(--font-mono)',
               fontSize: '12.5px',
@@ -424,7 +441,7 @@ export default function HomePage() {
               </div>
               <div style={{ color: '#64748B' }}>// tobiyastudio.ecosystem.json</div>
               <div>{'{'}</div>
-              <div style={{ paddingLeft: '16px', color: '#93C5FD' }}>"catalog": <span style={{ color: '#FCD34D' }}>"Verified Apps & Games"</span>,</div>
+              <div style={{ paddingLeft: '16px', color: '#93C5FD' }}>"catalog": <span style={{ color: '#FCD34D' }}>"Verified Apps &amp; Games"</span>,</div>
               <div style={{ paddingLeft: '16px', color: '#93C5FD' }}>"downloads": <span style={{ color: '#4ADE80' }}>"Instant APK Stream"</span>,</div>
               <div style={{ paddingLeft: '16px', color: '#93C5FD' }}>"security": <span style={{ color: '#FCD34D' }}>"Policy Inspected"</span>,</div>
               <div style={{ paddingLeft: '16px', color: '#93C5FD' }}>"verified": <span style={{ color: '#38BDF8' }}>true</span></div>
@@ -435,61 +452,43 @@ export default function HomePage() {
       </section>
 
       {/* 7. FEATURED COLLECTIONS */}
-      <section className="section" style={{ backgroundColor: '#F8FAFC', borderTop: '1px solid #E2E8F0' }}>
-        <div className="container">
-          <div className="section-header">
-            <div>
-              <h2 className="section-title">Featured Collections</h2>
-              <p className="section-subtitle">Curated roundups for productivity, gaming, and business tools.</p>
+      {collections.length > 0 && (
+        <section className="section surface-band" style={{ borderBottom: 'none' }}>
+          <div className="container">
+            <SectionHeader
+              eyebrow="Curated"
+              title="Featured Collections"
+              subtitle="Hand-picked roundups for productivity, gaming, and business tools."
+              to="/collections"
+            />
+            <div className="grid-4">
+              {collections.slice(0, 4).map(col => {
+                const style = COLLECTION_STYLES[col.slug] || { icon: Layers, color: '#2563EB' };
+                const Icon = style.icon;
+                const count = col.products ? col.products.length : 0;
+                return (
+                  <Link key={col.id} to={`/collections/${col.slug}`} className="collection-card" style={{ '--tint': style.color }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '16px' }}>
+                      <span className="collection-card-icon"><Icon size={22} /></span>
+                      {col.badge && <span className="badge badge-gray">{col.badge}</span>}
+                    </div>
+                    <h3 style={{ fontSize: '16.5px', fontWeight: '700', marginBottom: '6px' }}>{col.name}</h3>
+                    <p style={{ fontSize: '13.5px', color: '#64748B', lineHeight: '1.5', marginBottom: '18px', flex: 1 }}>
+                      {col.description}
+                    </p>
+                    <span className="collection-card-link">
+                      {count > 0 ? `${count} ${count === 1 ? 'product' : 'products'}` : 'Explore collection'} <ArrowRight size={14} />
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
-            <Link to="/collections" className="section-link">
-              View all <ArrowRight size={15} />
-            </Link>
           </div>
+        </section>
+      )}
 
-          <div className="grid-4">
-            {collections.slice(0, 4).map(col => (
-              <Link
-                key={col.id}
-                to={`/collections/${col.slug}`}
-                className="card card-interactive"
-                style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                  <div style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '10px',
-                    backgroundColor: '#EFF6FF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    {collectionIcons[col.slug] || <Layers size={20} color="#2563EB" />}
-                  </div>
-                  <span className="badge badge-gray">{col.badge}</span>
-                </div>
-                <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>
-                  {col.name}
-                </h3>
-                <p style={{ fontSize: '13px', color: '#64748B', lineHeight: '1.4', marginBottom: '16px', flex: 1 }}>
-                  {col.description}
-                </p>
-                <div style={{ fontSize: '12px', color: '#2563EB', fontWeight: '600' }}>
-                  {col.products ? col.products.length : 3} products included →
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Download Modal Trigger */}
       {downloadingProduct && (
-        <DownloadModal
-          product={downloadingProduct}
-          onClose={() => setDownloadingProduct(null)}
-        />
+        <DownloadModal product={downloadingProduct} onClose={() => setDownloadingProduct(null)} />
       )}
     </div>
   );

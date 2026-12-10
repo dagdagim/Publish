@@ -11,6 +11,7 @@ export default function Navbar() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const searchRef = useRef(null);
@@ -36,6 +37,14 @@ export default function Navbar() {
     updateSavedCount();
     window.addEventListener('wishlist-updated', updateSavedCount);
     return () => window.removeEventListener('wishlist-updated', updateSavedCount);
+  }, []);
+
+  // Elevate the header once the page is scrolled
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   // Escape closes any open menu
@@ -104,7 +113,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="navbar-wrapper">
+    <header className={`navbar-wrapper ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="container navbar-container">
         {/* Brand Logo & Wordmark */}
         <Link to="/" className="brand-link" id="nav-brand-logo">
@@ -143,7 +152,7 @@ export default function Navbar() {
               type="search"
               aria-label="Search apps, games and web apps"
               className="nav-search-input"
-              placeholder="Search apps, games, web apps..."
+              placeholder="Search the store"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
