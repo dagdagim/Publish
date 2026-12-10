@@ -247,6 +247,7 @@ export default function AuthModal() {
 
   return (
     <div 
+      className="modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -263,6 +264,10 @@ export default function AuthModal() {
       }}
     >
       <div 
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sign in or create an account"
+        className="modal-panel"
         style={{
           width: '100%',
           maxWidth: '490px',
@@ -968,7 +973,7 @@ export default function AuthModal() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '10px' }}>
                     <div>
                       <label style={{ display: 'block', fontSize: '12px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
                         Password

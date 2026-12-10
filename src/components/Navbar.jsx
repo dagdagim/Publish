@@ -38,6 +38,19 @@ export default function Navbar() {
     return () => window.removeEventListener('wishlist-updated', updateSavedCount);
   }, []);
 
+  // Escape closes any open menu
+  useEffect(() => {
+    function handleKey(e) {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setUserDropdownOpen(false);
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, []);
+
   // Handle outside click for search suggestions & user dropdown
   useEffect(() => {
     function handleClickOutside(event) {
@@ -127,7 +140,8 @@ export default function Navbar() {
           <form onSubmit={handleSearchSubmit}>
             <Search className="nav-search-icon" size={17} />
             <input
-              type="text"
+              type="search"
+              aria-label="Search apps, games and web apps"
               className="nav-search-input"
               placeholder="Search apps, games, web apps..."
               value={searchTerm}
@@ -198,11 +212,17 @@ export default function Navbar() {
         </div>
 
         {/* Right Actions Container */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="nav-actions">
+          {/* Search shortcut (small screens, where the inline search is hidden) */}
+          <Link to="/search" className="nav-search-icon-btn" aria-label="Search">
+            <Search size={18} />
+          </Link>
+
           {/* Publish App Button */}
           <Link
             to="/developer"
-            className="btn btn-primary btn-sm"
+            aria-label="Publish an app"
+            className="btn btn-primary btn-sm nav-hide-sm"
             title="Developer Portal — Publish & Manage Applications"
             id="nav-publish-btn"
             style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -213,7 +233,8 @@ export default function Navbar() {
 
           <Link
             to="/saved"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm nav-hide-sm"
+            aria-label={`Saved apps (${savedCount})`}
             title="Saved Applications Library"
             id="nav-saved-btn"
             style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -241,6 +262,9 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                aria-haspopup="menu"
+                aria-expanded={userDropdownOpen}
+                aria-label={`Account menu for ${user.name}`}
                 id="user-profile-menu-btn"
                 style={{
                   display: 'flex',
@@ -268,7 +292,7 @@ export default function Navbar() {
                 }}>
                   {user.avatar || 'US'}
                 </div>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#1E40AF', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="nav-label-xs" style={{ fontSize: '13px', fontWeight: '700', color: '#1E40AF', maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {user.name.split(' ')[0]}
                 </span>
                 <ChevronDown size={14} color="#2563EB" />
@@ -293,7 +317,7 @@ export default function Navbar() {
                     <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#0F172A' }}>
                       {user.name}
                     </div>
-                    <div style={{ fontSize: '11.5px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: '11.5px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {user.email}
                     </div>
                     <span className="badge badge-success" style={{ marginTop: '6px', fontSize: '10px' }}>
@@ -373,10 +397,11 @@ export default function Navbar() {
               onClick={() => openAuthModal({ tab: 'login' })}
               className="btn btn-secondary btn-sm"
               id="nav-signin-btn"
+              aria-label="Sign in"
               style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12.5px' }}
             >
               <LogIn size={14} />
-              <span>Sign In</span>
+              <span className="nav-label-xs">Sign In</span>
             </button>
           )}
 
@@ -396,7 +421,9 @@ export default function Navbar() {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="mobile-menu-trigger"
-            aria-label="Toggle navigation menu"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-drawer"
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -405,73 +432,72 @@ export default function Navbar() {
 
       {/* Mobile Drawer Navigation */}
       {mobileMenuOpen && (
-        <div style={{
-          position: 'fixed',
-          top: '70px',
-          left: 0,
-          right: 0,
-          backgroundColor: '#FFFFFF',
-          borderBottom: '1px solid #E2E8F0',
-          padding: '20px 24px',
-          boxShadow: 'var(--shadow-lg)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          zIndex: 99
-        }}>
+        <div className="mobile-drawer-backdrop" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />
+      )}
+      {mobileMenuOpen && (
+        <nav id="mobile-drawer" className="mobile-drawer" aria-label="Site navigation">
           {isAuthenticated && user ? (
-            <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A' }}>{user.name}</div>
-                <div style={{ fontSize: '12px', color: '#64748B' }}>{user.email}</div>
+            <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</div>
+                <div style={{ fontSize: '12px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.email}</div>
               </div>
-              <button onClick={logout} className="btn btn-outline btn-sm" style={{ color: '#DC2626', borderColor: '#FECACA' }}>
-                Logout
+              <button onClick={() => { setMobileMenuOpen(false); logout(); }} className="btn btn-outline btn-sm" style={{ color: '#DC2626', borderColor: '#FECACA', flexShrink: 0 }}>
+                Log out
               </button>
             </div>
           ) : (
-            <button 
+            <button
               type="button"
-              onClick={() => { setMobileMenuOpen(false); openAuthModal({ tab: 'login' }); }} 
+              onClick={() => { setMobileMenuOpen(false); openAuthModal({ tab: 'login' }); }}
               className="btn btn-secondary btn-block"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+              style={{ marginBottom: '8px' }}
             >
               <LogIn size={15} /> Sign In
             </button>
           )}
 
-          <Link 
-            to="/developer" 
-            onClick={() => setMobileMenuOpen(false)} 
+          <Link
+            to="/developer"
+            onClick={() => setMobileMenuOpen(false)}
             className="btn btn-primary btn-block"
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontWeight: '700' }}
+            style={{ fontWeight: '700', marginBottom: '8px' }}
           >
             <PlusCircle size={17} /> Publish App / Console
           </Link>
 
-          <Link to="/explore" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Compass size={18} /> Explore
-          </Link>
-          <Link to="/apps" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Smartphone size={18} /> Apps
-          </Link>
-          <Link to="/games" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Gamepad2 size={18} /> Games
-          </Link>
-          <Link to="/web" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Globe size={18} /> Web Apps
-          </Link>
-          <Link to="/collections" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Layers size={18} /> Collections
-          </Link>
-          <Link to="/saved" onClick={() => setMobileMenuOpen(false)} className="nav-link" style={{ fontSize: '15.5px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Heart size={18} color="#EF4444" fill={savedCount > 0 ? '#EF4444' : 'none'} /> Saved Apps ({savedCount})
-          </Link>
-          <div style={{ height: '1px', backgroundColor: '#E2E8F0', margin: '4px 0' }} />
-          <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="btn btn-secondary btn-block" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+          {[
+            { to: '/search', label: 'Search', icon: <Search size={18} /> },
+            { to: '/explore', label: 'Explore', icon: <Compass size={18} /> },
+            { to: '/apps', label: 'Apps', icon: <Smartphone size={18} /> },
+            { to: '/games', label: 'Games', icon: <Gamepad2 size={18} /> },
+            { to: '/web', label: 'Web Apps', icon: <Globe size={18} /> },
+            { to: '/collections', label: 'Collections', icon: <Layers size={18} /> },
+            {
+              to: '/saved',
+              label: `Saved Apps (${savedCount})`,
+              icon: <Heart size={18} color="#EF4444" fill={savedCount > 0 ? '#EF4444' : 'none'} />
+            }
+          ].map(item => {
+            const isActive = location.pathname === item.to;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileMenuOpen(false)}
+                className={`mobile-drawer-link ${isActive ? 'active' : ''}`}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {item.icon} {item.label}
+              </Link>
+            );
+          })}
+
+          <div style={{ height: '1px', backgroundColor: '#E2E8F0', margin: '8px 0' }} />
+          <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className="btn btn-secondary btn-block">
             <Shield size={16} /> Admin Management
           </Link>
-        </div>
+        </nav>
       )}
     </header>
   );

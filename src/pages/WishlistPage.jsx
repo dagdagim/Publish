@@ -45,7 +45,7 @@ export default function WishlistPage() {
   };
 
   return (
-    <div className="container" style={{ padding: '40px 24px 80px' }}>
+    <div className="container" style={{ paddingTop: '40px', paddingBottom: '80px' }}>
       {/* Header */}
       <div style={{
         display: 'flex',
@@ -59,7 +59,7 @@ export default function WishlistPage() {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#EF4444', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
             <Heart size={16} fill="#EF4444" /> Your Personal Library
           </div>
-          <h1 style={{ fontSize: '30px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>
+          <h1 style={{ fontSize: 'clamp(24px, 5vw, 30px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', margin: 0 }}>
             Saved Applications ({savedApps.length})
           </h1>
           <p style={{ fontSize: '14.5px', color: '#64748B', marginTop: '4px' }}>
@@ -87,7 +87,7 @@ export default function WishlistPage() {
           backgroundColor: '#FFFFFF',
           borderRadius: '24px',
           border: '1px solid #E2E8F0',
-          padding: '64px 32px',
+          padding: 'clamp(40px, 8vw, 64px) clamp(20px, 5vw, 32px)',
           textAlign: 'center',
           maxWidth: '560px',
           margin: '0 auto',

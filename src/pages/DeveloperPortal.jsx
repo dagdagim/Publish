@@ -472,7 +472,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#2563EB', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
               <ShieldCheck size={16} /> {isAdminMode ? 'TobiyaStudio Admin Console • Publishing Suite' : 'TobiyaStudio Developer Console'}
             </div>
-            <h1 style={{ fontSize: '28px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+            <h1 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
               {formData.name ? formData.name : (isAdminMode ? 'Publish New Application' : 'Create & Publish Application')}
             </h1>
             <p style={{ fontSize: '14.5px', color: '#64748B', maxWidth: '640px' }}>
@@ -607,7 +607,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
             Status: Published & Live on TobiyaStudio
           </span>
 
-          <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#0F172A', marginBottom: '10px' }}>
+          <h2 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#0F172A', marginBottom: '10px' }}>
             🎉 {successProduct.name} is Live!
           </h2>
           <p style={{ color: '#475569', fontSize: '15px', lineHeight: '1.6', marginBottom: '24px' }}>
@@ -708,7 +708,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
           </nav>
 
           {/* Main Console Layout */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '40px', alignItems: 'flex-start' }}>
+          <div className="r-grid r-collapse-lg" style={{ '--cols': '1.5fr 1fr', gap: '40px', alignItems: 'flex-start' }}>
             {/* LEFT COLUMN: ACTIVE STEP FORMS */}
             <div>
               {/* ==================================================== */}
@@ -778,7 +778,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px' }}>
                       <div>
                         <label className="input-label">Primary Category *</label>
                         <select
@@ -1216,7 +1216,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         </div>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
+                      <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
                         <div>
                           <label className="input-label">Hosting Provider</label>
                           <select
@@ -1270,7 +1270,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           </span>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px', paddingTop: '10px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '14px', paddingTop: '10px' }}>
                           <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                             <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Distribution Type</div>
                             <div style={{ fontSize: '16px', fontWeight: '800', color: '#2563EB' }}>
@@ -1400,7 +1400,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         </div>
 
                         {formData.fileSize ? (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px', paddingTop: '8px' }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '14px', paddingTop: '8px' }}>
                             <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
                               <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>App File Size</div>
                               <div style={{ fontSize: '18px', fontWeight: '800', color: '#2563EB' }}>
@@ -1455,7 +1455,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
+                    <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
                       <div>
                         <label className="input-label">Release Track *</label>
                         <select
@@ -1747,7 +1747,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                       <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A', marginBottom: '8px' }}>
                         Data types collected or processed:
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '10px' }}>
                         {[
                           'Approximate location',
                           'Personal info (Name, email)',
@@ -1865,7 +1865,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         Release Deployment Overview
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px' }}>
+                      <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '12px', fontSize: '13px' }}>
                         <div>
                           <span style={{ color: '#64748B' }}>App Title: </span>
                           <strong style={{ color: '#0F172A' }}>{formData.name || 'Untitled'}</strong>

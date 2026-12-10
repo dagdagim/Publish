@@ -317,7 +317,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
               No applications found matching "{searchQuery}".
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '14px' }}>
               {filteredApps.map(app => (
                 <div
                   key={app.id}
@@ -556,7 +556,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
               <span style={{ fontSize: '12px', color: '#64748B' }}>Google Play Console semantic versioning</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
+            <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
               <div>
                 <label className="input-label">New Release Version Name *</label>
                 <input
@@ -637,7 +637,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
             {showMetadataEdit && (
               <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                   <div>
                     <label className="input-label">App Title</label>
                     <input

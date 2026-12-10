@@ -7,7 +7,8 @@ export function PhoneMockup({ src, title = 'App Screen', alt = '', width = 230, 
   return (
     <div
       style={{
-        width: `${width}px`,
+        width: '100%',
+        maxWidth: `${width}px`,
         aspectRatio: '9 / 19',
         borderRadius: '34px',
         padding: '10px',
@@ -116,7 +117,8 @@ export function LaptopMockup({ src, title = 'Web App Preview', width = 420, styl
   return (
     <div
       style={{
-        width: `${width}px`,
+        width: '100%',
+        maxWidth: `${width}px`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

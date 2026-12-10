@@ -15,6 +15,7 @@ export default function SearchPage() {
   const [selectedPlatform, setSelectedPlatform] = useState(platformParam);
   const [selectedSort, setSelectedSort] = useState(sortParam);
   const [selectedRating, setSelectedRating] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -86,16 +87,17 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="container" style={{ padding: '36px 24px 64px' }}>
+    <div className="container" style={{ paddingTop: 'clamp(24px, 4vw, 36px)', paddingBottom: '64px' }}>
       {/* Search Header Bar */}
       <div style={{ marginBottom: '28px' }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '12px', maxWidth: '640px' }}>
-          <div style={{ position: 'relative', flex: 1 }}>
+        <form onSubmit={handleSearchSubmit} role="search" style={{ display: 'flex', gap: '12px', maxWidth: '640px' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
             <input
-              type="text"
+              type="search"
+              aria-label="Search the catalog"
               className="input-control"
-              style={{ paddingLeft: '42px', fontSize: '15px' }}
+              style={{ paddingLeft: '42px', paddingRight: '40px', fontSize: '15px' }}
               placeholder="Search apps, games, web platforms, tags..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -105,7 +107,8 @@ export default function SearchPage() {
               <button
                 type="button"
                 onClick={() => { setSearchQuery(''); updateUrlParams({ q: '' }); }}
-                style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }}
+                aria-label="Clear search"
+                style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <X size={16} />
               </button>
@@ -144,10 +147,26 @@ export default function SearchPage() {
         ))}
       </div>
 
+      {/* Mobile-only toggle for the filter sidebar */}
+      <button
+        type="button"
+        className="btn btn-outline btn-sm filters-toggle"
+        onClick={() => setFiltersOpen(o => !o)}
+        aria-expanded={filtersOpen}
+        aria-controls="search-filters"
+        style={{ marginBottom: '16px' }}
+      >
+        <SlidersHorizontal size={15} /> {filtersOpen ? 'Hide filters' : 'Show filters'}
+      </button>
+
       {/* Main Two-Column Layout (Sidebar Filters + Results Grid) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: '32px', alignItems: 'flex-start' }}>
+      <div className="r-grid r-collapse-lg" style={{ '--cols': '240px 1fr', gap: '32px', alignItems: 'flex-start' }}>
         {/* Sidebar Filters */}
-        <aside style={{
+        <aside
+          id="search-filters"
+          aria-label="Search filters"
+          className={`search-filters ${filtersOpen ? 'is-open' : ''}`}
+          style={{
           backgroundColor: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: '16px',

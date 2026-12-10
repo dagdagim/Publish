@@ -80,7 +80,7 @@ export default function ExplorePage() {
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: '40px',
             alignItems: 'center'
           }}>
@@ -101,7 +101,7 @@ export default function ExplorePage() {
                 <Award size={13} /> Staff Pick of the Week
               </div>
 
-              <h1 style={{ fontSize: '38px', fontWeight: '800', letterSpacing: '-0.02em', lineHeight: 1.15, marginBottom: '16px', color: '#FFFFFF' }}>
+              <h1 style={{ fontSize: 'clamp(28px, 6vw, 38px)', fontWeight: '800', letterSpacing: '-0.02em', lineHeight: 1.15, marginBottom: '16px', color: '#FFFFFF' }}>
                 {spotlightApp.name}
               </h1>
 
@@ -204,7 +204,7 @@ export default function ExplorePage() {
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
             gap: '16px'
           }}>
             {[
@@ -282,7 +282,7 @@ export default function ExplorePage() {
 
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
               gap: '20px'
             }}>
               {collections.slice(0, 3).map(col => (
@@ -337,7 +337,7 @@ export default function ExplorePage() {
         )}
 
         {/* Trending Software Leaderboard & Discoveries */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '32px', marginBottom: '56px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '32px', marginBottom: '56px' }}>
           {/* Trending Leaderboard */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '18px' }}>

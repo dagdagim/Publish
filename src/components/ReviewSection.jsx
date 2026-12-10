@@ -105,10 +105,9 @@ export default function ReviewSection({ product, onRatingUpdated }) {
       </div>
 
       {/* Ratings Summary Card */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'auto 1fr',
-        gap: '32px',
+      <div className="r-grid r-collapse-sm" style={{
+        '--cols': 'auto 1fr',
+        gap: '20px 32px',
         backgroundColor: '#F8FAFC',
         borderRadius: '18px',
         padding: '24px',

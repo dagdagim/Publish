@@ -20,6 +20,30 @@ export default function ProductDetailPage() {
   const [selectedScreenshot, setSelectedScreenshot] = useState(null);
   const [isSaved, setIsSaved] = useState(false);
 
+  // Close the screenshot lightbox with Escape
+  useEffect(() => {
+    if (!selectedScreenshot) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setSelectedScreenshot(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedScreenshot]);
+
+  // Tabs act as jump links to each section of the page
+  const TAB_TARGETS = {
+    overview: 'pd-about',
+    screenshots: 'pd-screenshots',
+    features: 'pd-features',
+    'what-is-new': 'pd-whatsnew',
+    information: 'pd-info',
+    reviews: 'reviews-section'
+  };
+
+  const handleTabClick = (tab) => {
+    setActiveTab(tab);
+    const el = document.getElementById(TAB_TARGETS[tab]);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const handleOpenDownload = () => {
     if (!data || !data.product) return;
     requireAuth(() => {
@@ -131,7 +155,7 @@ export default function ProductDetailPage() {
 
   if (!data || !data.product) {
     return (
-      <div className="container" style={{ padding: '80px 24px', textAlign: 'center' }}>
+      <div className="container" style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '8px' }}>Product Not Found</h2>
         <p style={{ color: '#64748B', marginBottom: '24px' }}>The product you are looking for does not exist or has been unpublished.</p>
         <Link to="/explore" className="btn btn-primary">Browse All Software</Link>
@@ -146,36 +170,38 @@ export default function ProductDetailPage() {
     <div style={{ paddingBottom: '64px' }}>
       {/* Breadcrumb Bar */}
       <div style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: '12px 0' }}>
-        <div className="container" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748B' }}>
+        <nav aria-label="Breadcrumb" className="container" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748B', minWidth: 0 }}>
           <Link to="/" style={{ color: '#64748B' }}>Home</Link>
           <ChevronRight size={14} />
           <Link to={`/search?category=${encodeURIComponent(product.category)}`} style={{ color: '#64748B' }}>
             {product.category}
           </Link>
           <ChevronRight size={14} />
-          <span style={{ color: '#0F172A', fontWeight: '600' }}>{product.name}</span>
-        </div>
+          <span aria-current="page" style={{ color: '#0F172A', fontWeight: '600', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{product.name}</span>
+        </nav>
       </div>
 
       {/* Main Product Header */}
-      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '36px 0' }}>
+      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: 'clamp(24px, 4vw, 36px) 0' }}>
         <div className="container">
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '32px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '22px', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '24px 32px', flexWrap: 'wrap' }}>
+            <div className="pd-header-main">
               <img
                 src={product.icon}
-                alt={product.name}
-                style={{ width: '84px', height: '84px', borderRadius: '20px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)' }}
+                alt={`${product.name} icon`}
+                className="pd-icon"
+                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
+                style={{ borderRadius: '20px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)', objectFit: 'cover' }}
               />
-              <div>
-                <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '6px' }}>
+              <div style={{ minWidth: 0 }}>
+                <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '6px', overflowWrap: 'anywhere' }}>
                   {product.name}
                 </h1>
                 <p style={{ fontSize: '15px', color: '#475569', marginBottom: '12px', maxWidth: '640px' }}>
                   {product.shortDescription}
                 </p>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px 14px', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>
                     <Star size={16} fill="#F59E0B" color="#F59E0B" />
                     <span>{product.rating}</span>
@@ -198,7 +224,7 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Top Primary Actions */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: '220px' }}>
+            <div className="pd-actions">
               <div style={{ display: 'flex', gap: '8px' }}>
                 {product.isWebApp && product.webUrl ? (
                   <a
@@ -226,6 +252,8 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={handleToggleWishlist}
                   title={isSaved ? 'Remove from Saved' : 'Save to Library'}
+                  aria-label={isSaved ? 'Remove from saved apps' : 'Save to library'}
+                  aria-pressed={isSaved}
                   className="btn btn-secondary btn-lg"
                   id="product-save-btn"
                   style={{ padding: '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -244,18 +272,19 @@ export default function ProductDetailPage() {
       </section>
 
       {/* Tabs Navigation */}
-      <div style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0' }}>
+      <div className="pd-tabs-bar">
         <div className="container">
-          <nav className="tabs-nav" style={{ marginBottom: 0 }}>
+          <nav className="tabs-nav" aria-label="Product sections" style={{ marginBottom: 0 }}>
             {['overview', 'screenshots', 'features', 'what-is-new', 'information', 'reviews'].map(tab => (
               <button
                 key={tab}
-                onClick={() => setActiveTab(tab)}
+                type="button"
+                onClick={() => handleTabClick(tab)}
+                aria-current={activeTab === tab ? 'true' : undefined}
                 className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
                 id={`tab-${tab}`}
-                style={{ textTransform: 'capitalize' }}
               >
-                {tab.replace('-', ' ').replace('what is new', "What's New")}
+                {{ overview: 'Overview', screenshots: 'Screenshots', features: 'Features', 'what-is-new': "What's New", information: 'Information', reviews: 'Reviews' }[tab]}
               </button>
             ))}
           </nav>
@@ -263,12 +292,12 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Main Content Area: Two Column Layout */}
-      <div className="container" style={{ padding: '36px 24px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1fr', gap: '40px', alignItems: 'flex-start' }}>
+      <div className="container" style={{ paddingTop: 'clamp(24px, 4vw, 36px)', paddingBottom: '36px' }}>
+        <div className="r-grid r-collapse-lg" style={{ '--cols': '1.8fr 1fr', gap: '40px', alignItems: 'flex-start' }}>
           {/* LEFT COLUMN: Main Editorial Content */}
           <div>
             {/* Screenshots Gallery */}
-            <div style={{ marginBottom: '40px' }}>
+            <div id="pd-screenshots" className="pd-anchor" style={{ marginBottom: '40px' }}>
               <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '16px', color: '#0F172A' }}>
                 Screenshots
               </h2>
@@ -280,33 +309,28 @@ export default function ProductDetailPage() {
                 scrollbarWidth: 'thin'
               }}>
                 {product.screenshots && product.screenshots.map((screen, idx) => (
-                  <div
+                  <button
                     key={idx}
+                    type="button"
+                    className="pd-shot-btn"
                     onClick={() => setSelectedScreenshot(screen)}
-                    style={{
-                      cursor: 'pointer',
-                      borderRadius: '16px',
-                      overflow: 'hidden',
-                      border: '1px solid #E2E8F0',
-                      flexShrink: 0,
-                      boxShadow: 'var(--shadow-xs)',
-                      transition: 'transform 0.15s'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.02)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                    aria-label={`Enlarge screenshot ${idx + 1}`}
                   >
                     <img
                       src={screen}
                       alt={`${product.name} preview ${idx + 1}`}
-                      style={{ height: '360px', width: 'auto', objectFit: 'cover' }}
+                      loading="lazy"
+                      onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
+                      className="pd-shot"
+                      style={{ width: 'auto', maxWidth: 'none', objectFit: 'cover' }}
                     />
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
 
             {/* About This App */}
-            <div style={{ marginBottom: '36px' }}>
+            <div id="pd-about" className="pd-anchor" style={{ marginBottom: '36px' }}>
               <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '12px', color: '#0F172A' }}>
                 About this {product.isWebApp ? 'web application' : product.isGame ? 'game' : 'app'}
               </h2>
@@ -316,7 +340,7 @@ export default function ProductDetailPage() {
             </div>
 
             {/* Features Checklist */}
-            <div style={{ marginBottom: '36px' }}>
+            <div id="pd-features" className="pd-anchor" style={{ marginBottom: '36px' }}>
               <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '14px', color: '#0F172A' }}>
                 Features
               </h2>
@@ -331,14 +355,14 @@ export default function ProductDetailPage() {
             </div>
 
             {/* What's New */}
-            <div style={{ marginBottom: '36px' }}>
+            <div id="pd-whatsnew" className="pd-anchor" style={{ marginBottom: '36px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
                 <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0, color: '#0F172A' }}>
                   What's New
                 </h2>
               </div>
               <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '18px', marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px', marginBottom: '8px' }}>
                   <span style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>
                     Version {product.version} (Latest Build)
                   </span>
@@ -374,7 +398,7 @@ export default function ProductDetailPage() {
                         }}
                       >
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px', marginBottom: '2px' }}>
                             <strong style={{ fontSize: '13.5px', color: '#0F172A' }}>Version {v.version}</strong>
                             {v.isLatest && <span className="badge badge-accent" style={{ fontSize: '10px' }}>Latest</span>}
                             <span style={{ fontSize: '12px', color: '#64748B' }}>· {v.releaseDate} · {v.fileSize}</span>
@@ -486,20 +510,22 @@ export default function ProductDetailPage() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '16px',
                 padding: '20px',
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E2E8F0',
                 borderRadius: '16px',
                 boxShadow: 'var(--shadow-xs)'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 240px' }}>
                   <img
                     src={publisher ? publisher.avatar : '/assets/publishers/tobiyastudio.svg'}
                     alt=""
-                    style={{ width: '48px', height: '48px', borderRadius: '12px' }}
+                    style={{ width: '48px', height: '48px', borderRadius: '12px', flexShrink: 0 }}
                   />
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                       <span style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A' }}>
                         {publisher ? publisher.name : product.developerName}
                       </span>
@@ -526,7 +552,7 @@ export default function ProductDetailPage() {
             <SecurityBadge product={product} />
 
             {/* Interactive User Ratings & Reviews Section */}
-            <div id="reviews-section">
+            <div id="reviews-section" className="pd-anchor">
               <ReviewSection
                 product={product}
                 onRatingUpdated={(newRating, newCount) => {
@@ -670,7 +696,7 @@ export default function ProductDetailPage() {
             {!isWebOnly && <QRCodeWidget product={product} />}
 
             {/* Information Card */}
-            <div style={{
+            <div id="pd-info" className="pd-anchor" style={{
               backgroundColor: '#FFFFFF',
               border: '1px solid #E2E8F0',
               borderRadius: '18px',
@@ -682,31 +708,31 @@ export default function ProductDetailPage() {
               </h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Version</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.version}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Updated</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.updatedDate}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Platform</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.platform}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Category</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.category}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Package ID</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#0F172A' }}>{product.packageId}</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#0F172A', textAlign: 'right', overflowWrap: 'anywhere', minWidth: 0 }}>{product.packageId}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Requirements</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.minRequirement}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
                   <span style={{ color: '#64748B' }}>Content Rating</span>
                   <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.contentRating}</span>
                 </div>
@@ -725,6 +751,9 @@ export default function ProductDetailPage() {
       {/* Screenshot Lightbox Modal */}
       {selectedScreenshot && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Screenshot preview"
           onClick={() => setSelectedScreenshot(null)}
           style={{
             position: 'fixed',
@@ -738,10 +767,34 @@ export default function ProductDetailPage() {
             padding: '24px'
           }}
         >
+          <button
+            type="button"
+            onClick={() => setSelectedScreenshot(null)}
+            aria-label="Close preview"
+            autoFocus
+            style={{
+              position: 'absolute',
+              top: 'max(16px, env(safe-area-inset-top))',
+              right: '16px',
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(255, 255, 255, 0.15)',
+              color: '#FFFFFF',
+              fontSize: '24px',
+              lineHeight: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            ×
+          </button>
           <img
             src={selectedScreenshot}
-            alt=""
-            style={{ maxHeight: '88vh', maxWidth: '90vw', borderRadius: '24px', boxShadow: 'var(--shadow-xl)' }}
+            alt="Screenshot preview"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: '88vh', maxWidth: '90vw', borderRadius: 'clamp(12px, 3vw, 24px)', boxShadow: 'var(--shadow-xl)' }}
           />
         </div>
       )}

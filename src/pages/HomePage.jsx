@@ -53,7 +53,7 @@ export default function HomePage() {
 
   if (loading || !featuredData) {
     return (
-      <div style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
+      <div role="status" aria-live="polite" style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
         <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
         <p style={{ marginTop: '16px', fontSize: '14px' }}>Loading TobiyaStudio directory...</p>
       </div>
@@ -70,11 +70,10 @@ export default function HomePage() {
         backgroundColor: '#FFFFFF',
         borderBottom: '1px solid #F1F5F9'
       }}>
-        <div className="container" style={{
-          display: 'grid',
-          gridTemplateColumns: '1.1fr 0.9fr',
+        <div className="container r-grid r-collapse-lg" style={{
+          '--cols': '1.1fr 0.9fr',
           alignItems: 'center',
-          gap: '48px'
+          gap: '40px 48px'
         }}>
           <div>
             <div style={{
@@ -95,7 +94,7 @@ export default function HomePage() {
             </div>
 
             <h1 style={{
-              fontSize: '48px',
+              fontSize: 'clamp(32px, 7vw, 48px)',
               fontWeight: '800',
               letterSpacing: '-0.03em',
               color: '#0F172A',
@@ -106,7 +105,7 @@ export default function HomePage() {
             </h1>
 
             <p style={{
-              fontSize: '17px',
+              fontSize: 'clamp(15px, 2.2vw, 17px)',
               color: '#475569',
               lineHeight: '1.6',
               maxWidth: '520px',
@@ -126,15 +125,9 @@ export default function HomePage() {
           </div>
 
           {/* Device Showcase (Phone showing KPI Tracker + Laptop showing Agribusiness Platform) */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            padding: '20px 0'
-          }}>
+          <div className="hero-devices" aria-hidden="true">
             {/* Phone Mockup overlapping slightly */}
-            <div style={{ zIndex: 2, marginRight: '-40px', marginTop: '30px' }}>
+            <div className="hero-phone">
               <PhoneMockup
                 src="/assets/screenshots/football-quiz-1.svg"
                 title="Football Quiz"
@@ -143,7 +136,7 @@ export default function HomePage() {
             </div>
 
             {/* Laptop Mockup */}
-            <div style={{ zIndex: 1 }}>
+            <div className="hero-laptop">
               <LaptopMockup
                 src="/assets/screenshots/agribusiness-1.svg"
                 title="Agribusiness Platform"
@@ -171,30 +164,29 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div style={{
+              <div className="featured-card r-grid r-collapse-lg" style={{
+                '--cols': '1fr 1.3fr',
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E2E8F0',
                 borderRadius: '24px',
-                padding: '36px',
-                display: 'grid',
-                gridTemplateColumns: '1fr 1.3fr',
-                gap: '40px',
+                gap: '28px 40px',
                 alignItems: 'center',
                 boxShadow: 'var(--shadow-sm)'
               }}>
                 {/* Left Info Column */}
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '18px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '18px', minWidth: 0 }}>
                     <img
                       src={featured.icon || '/assets/icons/agrivoice.svg'}
-                      alt={featured.name}
-                      style={{ width: '64px', height: '64px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)', objectFit: 'cover' }}
+                      alt={`${featured.name} icon`}
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
+                      style={{ width: '64px', height: '64px', flexShrink: 0, borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)', objectFit: 'cover' }}
                     />
-                    <div>
-                      <h3 style={{ fontSize: '26px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ fontSize: 'clamp(20px, 4.5vw, 26px)', overflowWrap: 'anywhere', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
                         {featured.name}
                       </h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px 10px', marginTop: '4px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13.5px', fontWeight: '700', color: '#0F172A' }}>
                           <Star size={15} fill="#F59E0B" color="#F59E0B" />
                           <span>{featured.rating || 5.0}</span>
@@ -231,14 +223,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Right Showcase */}
-                <div style={{
-                  display: 'flex',
-                  gap: '16px',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  overflowX: 'auto',
-                  padding: '10px 0'
-                }}>
+                <div className="featured-shots">
                   {(featured.screenshots && featured.screenshots.length > 0 ? featured.screenshots : [featured.coverImage || featured.icon]).slice(0, 3).map((sc, idx) => (
                     <PhoneMockup key={idx} src={sc} title={featured.name} width={idx === 1 ? 175 : 165} style={idx === 1 ? { transform: 'scale(1.04)', zIndex: 2 } : {}} />
                   ))}
@@ -250,7 +235,7 @@ export default function HomePage() {
               backgroundColor: '#FFFFFF',
               border: '1px solid #E2E8F0',
               borderRadius: '24px',
-              padding: '48px 36px',
+              padding: 'clamp(32px, 6vw, 48px) clamp(20px, 5vw, 36px)',
               textAlign: 'center',
               boxShadow: 'var(--shadow-sm)'
             }}>
@@ -393,14 +378,12 @@ export default function HomePage() {
       {/* 6. CURATED ECOSYSTEM SHOWCASE BANNER */}
       <section style={{ padding: '20px 0 48px' }}>
         <div className="container">
-          <div style={{
+          <div className="cta-banner r-grid r-collapse-md" style={{
+            '--cols': '1.2fr 0.8fr',
             backgroundColor: '#0F172A',
             borderRadius: '24px',
-            padding: '48px',
-            display: 'grid',
-            gridTemplateColumns: '1.2fr 0.8fr',
             alignItems: 'center',
-            gap: '40px',
+            gap: '32px 40px',
             color: '#FFFFFF',
             position: 'relative',
             overflow: 'hidden',
@@ -410,7 +393,7 @@ export default function HomePage() {
               <span className="badge badge-accent" style={{ marginBottom: '14px', backgroundColor: 'rgba(37, 99, 235, 0.2)', color: '#93C5FD', borderColor: '#1E40AF' }}>
                 Curated Software Store
               </span>
-              <h2 style={{ fontSize: '32px', fontWeight: '800', color: '#FFFFFF', marginBottom: '12px', letterSpacing: '-0.02em' }}>
+              <h2 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#FFFFFF', marginBottom: '12px', letterSpacing: '-0.02em' }}>
                 Explore Verified Apps & Games
               </h2>
               <p style={{ fontSize: '16px', color: '#94A3B8', lineHeight: '1.6', marginBottom: '28px', maxWidth: '480px' }}>
@@ -430,7 +413,9 @@ export default function HomePage() {
               fontFamily: 'var(--font-mono)',
               fontSize: '12.5px',
               color: '#38BDF8',
-              boxShadow: 'var(--shadow-xl)'
+              boxShadow: 'var(--shadow-xl)',
+              overflowX: 'auto',
+              minWidth: 0
             }}>
               <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
                 <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#EF4444' }} />

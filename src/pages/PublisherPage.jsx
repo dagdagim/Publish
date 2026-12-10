@@ -36,7 +36,7 @@ export default function PublisherPage() {
 
   if (!data || !data.publisher) {
     return (
-      <div className="container" style={{ padding: '80px 24px', textAlign: 'center' }}>
+      <div className="container" style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '8px' }}>Publisher Not Found</h2>
         <p style={{ color: '#64748B', marginBottom: '24px' }}>The publisher you are looking for does not exist.</p>
         <Link to="/" className="btn btn-primary">Return to Marketplace</Link>
@@ -56,18 +56,19 @@ export default function PublisherPage() {
   return (
     <div style={{ paddingBottom: '64px' }}>
       {/* Publisher Banner & Header */}
-      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: '48px 0 36px' }}>
+      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: 'clamp(28px, 5vw, 48px) 0 clamp(24px, 4vw, 36px)' }}>
         <div className="container">
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '32px', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+            <div className="pd-header-main" style={{ alignItems: 'center' }}>
               <img
                 src={publisher.avatar}
                 alt={publisher.name}
-                style={{ width: '92px', height: '92px', borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-md)' }}
+                className="pd-icon"
+                style={{ borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
               />
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+                  <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
                     {publisher.name}
                   </h1>
                   {publisher.verified && (
@@ -77,12 +78,12 @@ export default function PublisherPage() {
                   )}
                 </div>
 
-                <p style={{ fontSize: '16px', color: '#475569', marginBottom: '14px', maxWidth: '580px' }}>
+                <p style={{ fontSize: 'clamp(14px, 2.2vw, 16px)', color: '#475569', marginBottom: '14px', maxWidth: '580px' }}>
                   "{publisher.tagline}"
                 </p>
 
                 {/* Stats Counters */}
-                <div style={{ display: 'flex', gap: '24px', fontSize: '13.5px' }}>
+                <div style={{ display: 'flex', gap: '8px 24px', flexWrap: 'wrap', fontSize: '13.5px' }}>
                   <div>
                     <strong style={{ fontSize: '16px', color: '#0F172A' }}>{publisher.appsCount || products.length}</strong>{' '}
                     <span style={{ color: '#64748B' }}>Apps</span>
@@ -114,7 +115,7 @@ export default function PublisherPage() {
       </section>
 
       {/* Catalog & Filter Navigation */}
-      <div className="container" style={{ padding: '36px 24px' }}>
+      <div className="container" style={{ paddingTop: '36px', paddingBottom: '36px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
           <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0F172A' }}>
             Our Products

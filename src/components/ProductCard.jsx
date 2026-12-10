@@ -68,6 +68,9 @@ export default function ProductCard({ product }) {
         type="button"
         onClick={handleToggleWishlist}
         title={isSaved ? 'Remove from Saved' : 'Save to Library'}
+        aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+        aria-pressed={isSaved}
+        className="card-save-btn"
         style={{
           position: 'absolute',
           top: '12px',

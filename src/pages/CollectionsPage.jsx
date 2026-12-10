@@ -60,7 +60,7 @@ export default function CollectionsPage() {
   // Single Collection Detail View
   if (slug && activeCollection) {
     return (
-      <div className="container" style={{ padding: '40px 24px 80px' }}>
+      <div className="container" style={{ paddingTop: '40px', paddingBottom: '80px' }}>
         <Link to="/collections" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13.5px', color: '#2563EB', fontWeight: '600', marginBottom: '20px' }}>
           <ArrowLeft size={16} /> Back to all collections
         </Link>
@@ -69,14 +69,14 @@ export default function CollectionsPage() {
           backgroundColor: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderRadius: '20px',
-          padding: '36px',
+          padding: 'clamp(20px, 4vw, 36px)',
           marginBottom: '36px',
           boxShadow: 'var(--shadow-xs)'
         }}>
           <span className="badge badge-accent" style={{ marginBottom: '10px' }}>
             {activeCollection.badge}
           </span>
-          <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#0F172A', marginBottom: '10px' }}>
+          <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', marginBottom: '10px' }}>
             {activeCollection.name}
           </h1>
           <p style={{ fontSize: '16px', color: '#475569', maxWidth: '640px' }}>
@@ -99,9 +99,9 @@ export default function CollectionsPage() {
 
   // All Collections Listing View
   return (
-    <div className="container" style={{ padding: '40px 24px 80px' }}>
+    <div className="container" style={{ paddingTop: '40px', paddingBottom: '80px' }}>
       <div style={{ marginBottom: '36px' }}>
-        <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '8px' }}>
+        <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '8px' }}>
           Curated Collections
         </h1>
         <p style={{ fontSize: '16px', color: '#64748B' }}>

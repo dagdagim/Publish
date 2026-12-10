@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { 
   Download, 
@@ -18,6 +18,13 @@ import QRCodeWidget from './QRCodeWidget';
 
 export default function DownloadModal({ product, versions = [], onClose }) {
   const { user, token, isAuthenticated, openAuthModal, login } = useAuth();
+
+  // Close with Escape
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const latestVersion = versions.find(v => v.isLatest) || versions[0] || {
     version: product.version || '1.0.0',
@@ -59,7 +66,10 @@ export default function DownloadModal({ product, versions = [], onClose }) {
 
 
   return (
-    <div style={{
+    <div
+      className="modal-backdrop"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+      style={{
       position: 'fixed',
       inset: 0,
       backgroundColor: 'rgba(15, 23, 42, 0.65)',
@@ -70,7 +80,12 @@ export default function DownloadModal({ product, versions = [], onClose }) {
       zIndex: 1000,
       padding: '20px'
     }}>
-      <div style={{
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Download ${product.name}`}
+        className="modal-panel"
+        style={{
         backgroundColor: '#FFFFFF',
         borderRadius: '20px',
         width: '100%',

@@ -89,7 +89,7 @@ export default function WebAppsPage() {
               <Globe size={15} /> Instant Cloud Software Directory
             </div>
 
-            <h1 style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '-0.02em', marginBottom: '12px', lineHeight: 1.2, color: '#FFFFFF' }}>
+            <h1 style={{ fontSize: 'clamp(28px, 6vw, 36px)', fontWeight: '800', letterSpacing: '-0.02em', marginBottom: '12px', lineHeight: 1.2, color: '#FFFFFF' }}>
               Web Applications & Cloud Suites
             </h1>
             <p style={{ fontSize: '16px', color: '#CBD5E1', lineHeight: '1.6', marginBottom: '24px' }}>
@@ -116,7 +116,7 @@ export default function WebAppsPage() {
         <div style={{
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',
-          padding: '18px 24px',
+          padding: 'clamp(14px, 3vw, 18px) clamp(14px, 3vw, 24px)',
           border: '1px solid #E2E8F0',
           boxShadow: 'var(--shadow-sm)',
           marginBottom: '28px',
@@ -151,9 +151,10 @@ export default function WebAppsPage() {
           </div>
 
           {/* Search Input */}
-          <div style={{ position: 'relative', minWidth: '260px' }}>
+          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '420px', minWidth: 0 }}>
             <Search size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
+              aria-label="Search web apps"
               type="text"
               placeholder="Search web apps & SaaS..."
               value={searchQuery}
@@ -185,7 +186,7 @@ export default function WebAppsPage() {
         ) : filteredApps.length > 0 ? (
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
             gap: '24px'
           }}>
             {filteredApps.map(app => (

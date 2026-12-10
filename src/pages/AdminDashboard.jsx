@@ -41,7 +41,15 @@ import DeveloperPortal from './DeveloperPortal';
 
 export default function AdminDashboard() {
   // Always require authentication on visiting /admin
-  const [adminUser, setAdminUser] = useState(null);
+  // Restore the session saved by AdminLogin so a page refresh doesn't log the admin out
+  const [adminUser, setAdminUser] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('tobiyastudio_admin_session') || 'null');
+      return saved && saved.user ? saved.user : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [metricsData, setMetricsData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -339,7 +347,7 @@ export default function AdminDashboard() {
 
   if (loading || !metricsData) {
     return (
-      <div style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
+      <div role="status" aria-live="polite" style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
         <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
         <p style={{ marginTop: '16px', fontSize: '14px' }}>Loading TobiyaStudio Admin Console...</p>
       </div>
@@ -365,10 +373,9 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div style={{ display: 'flex', minHeight: 'calc(100vh - 70px)', backgroundColor: '#F8FAFC' }}>
+    <div className="admin-shell">
       {/* Sidebar Navigation */}
-      <aside style={{
-        width: '260px',
+      <aside className="admin-sidebar" aria-label="Admin sections" style={{
         backgroundColor: '#0F172A',
         borderRight: '1px solid #1E293B',
         display: 'flex',
@@ -377,7 +384,7 @@ export default function AdminDashboard() {
         flexShrink: 0
       }}>
         {/* Brand Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px 20px', borderBottom: '1px solid #1E293B' }}>
+        <div className="admin-sidebar-brand" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '0 12px 20px', borderBottom: '1px solid #1E293B' }}>
           <div style={{ width: '32px', height: '32px', backgroundColor: '#2563EB', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Shield size={18} color="#FFFFFF" />
           </div>
@@ -388,11 +395,13 @@ export default function AdminDashboard() {
         </div>
 
         {/* Sidebar Nav Links */}
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '20px' }}>
+        <nav className="admin-sidebar-nav" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '20px' }}>
           {sidebarLinks.map(link => (
             <button
               key={link.id}
+              type="button"
               onClick={() => setActiveTab(link.id)}
+              aria-current={activeTab === link.id ? 'page' : undefined}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -429,7 +438,7 @@ export default function AdminDashboard() {
         </nav>
 
         {/* Sidebar Footer with Logged In User */}
-        <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid #1E293B' }}>
+        <div className="admin-sidebar-footer" style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid #1E293B' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22C55E' }} />
@@ -438,6 +447,7 @@ export default function AdminDashboard() {
             <button
               onClick={handleLogout}
               title="Sign Out"
+              aria-label="Sign out"
               style={{ color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', cursor: 'pointer' }}
             >
               <LogOut size={13} />
@@ -450,11 +460,11 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Admin Content Area */}
-      <main style={{ flex: 1, padding: '36px 40px', overflowY: 'auto' }}>
+      <div className="admin-main">
         {/* Top Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+            <h1 style={{ fontSize: 'clamp(21px, 4.5vw, 26px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
               {activeTab === 'approvals' && `App Approvals Queue (${pendingCount})`}
               {activeTab === 'publish' && 'Publish New Application'}
               {activeTab === 'overview' && 'Platform Overview & Metrics'}
@@ -474,7 +484,7 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px 12px', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setActiveTab('publish')}
@@ -683,7 +693,7 @@ export default function AdminDashboard() {
             )}
 
             {/* Metrics 4-Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '20px', marginBottom: '32px' }}>
               <div style={{ backgroundColor: '#FFFFFF', padding: '24px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)' }}>
                 <div style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '6px' }}>Total Published Apps</div>
                 <div style={{ fontSize: '28px', fontWeight: '800', color: '#0F172A' }}>{metrics.totalProducts}</div>
@@ -710,7 +720,7 @@ export default function AdminDashboard() {
         {activeTab === 'products' && (
           <div style={{ backgroundColor: '#FFFFFF', borderRadius: '18px', border: '1px solid #E2E8F0', overflow: 'hidden', boxShadow: 'var(--shadow-xs)' }}>
             {/* Filter Toolbar */}
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', display: 'flex', gap: '8px', alignItems: 'center', overflowX: 'auto' }}>
+            <div className="scroll-row" style={{ padding: '16px 20px', borderBottom: '1px solid #E2E8F0', display: 'flex', gap: '8px', alignItems: 'center', overflowX: 'auto' }}>
               <span style={{ fontSize: '12px', fontWeight: '700', color: '#64748B', marginRight: '8px' }}>Status:</span>
               {['all', 'published', 'pending approval', 'rejected', 'draft'].map(st => (
                 <button
@@ -733,6 +743,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Products Table */}
+            <div className="table-scroll">
             <table className="admin-table">
               <thead>
                 <tr>
@@ -809,6 +820,7 @@ export default function AdminDashboard() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
 
@@ -816,7 +828,7 @@ export default function AdminDashboard() {
         {/* TAB 4: CATEGORIES                                    */}
         {/* ==================================================== */}
         {activeTab === 'categories' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '16px' }}>
             {categories.map(cat => (
               <div key={cat.id} style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '18px' }}>
                 <h4 style={{ fontSize: '15px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>{cat.name}</h4>
@@ -861,7 +873,7 @@ export default function AdminDashboard() {
             ) : analyticsData && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
                 {/* 4 KPI Cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '18px' }}>
                   <div style={{ backgroundColor: '#FFFFFF', padding: '22px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748B' }}>Total Package Downloads</span>
@@ -924,7 +936,7 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* 2-Column Section: Top 5 Downloaded Apps + Categories Breakdown */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '24px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: '24px' }}>
                   {/* Top 5 Most Downloaded Apps */}
                   <div style={{ backgroundColor: '#FFFFFF', padding: '24px', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-xs)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
@@ -1235,7 +1247,7 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
-      </main>
+      </div>
 
       {/* ==================================================== */}
       {/* INSPECT DETAILS MODAL (FOR AUDITING PENDING APPS)   */}
@@ -1298,7 +1310,7 @@ export default function AdminDashboard() {
             )}
 
             {/* Content Rating & Data Safety */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
+            <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
               <div style={{ backgroundColor: '#F8FAFC', padding: '16px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
                 <h4 style={{ fontSize: '12px', fontWeight: '700', color: '#64748B', marginBottom: '4px' }}>Content Rating</h4>
                 <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A' }}>{selectedReviewApp.contentRating}</div>
@@ -1478,7 +1490,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label className="input-label">New Release Version *</label>
                   <input
@@ -1512,7 +1524,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label className="input-label">Publication Status</label>
                   <select

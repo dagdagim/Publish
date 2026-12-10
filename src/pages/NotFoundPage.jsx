@@ -32,7 +32,7 @@ export default function NotFoundPage() {
         Error 404
       </div>
 
-      <h1 style={{ fontSize: '36px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '12px' }}>
+      <h1 style={{ fontSize: 'clamp(28px, 6vw, 36px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '12px' }}>
         Page not found
       </h1>
 
