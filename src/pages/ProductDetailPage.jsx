@@ -419,14 +419,14 @@ export default function ProductDetailPage() {
                             <ExternalLink size={13} /> Launch
                           </a>
                         ) : isAuthenticated ? (
-                          <a
-                            href={`/api/products/${product.id}/download-package?token=${encodeURIComponent(token)}`}
-                            download={`${product.slug}-v${v.version}.apk`}
+                          <button
+                            type="button"
+                            onClick={() => setShowDownloadModal(true)}
                             className="btn btn-outline btn-sm"
                             style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                           >
                             <Download size={13} /> APK
-                          </a>
+                          </button>
                         ) : (
                           <button
                             type="button"

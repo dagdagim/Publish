@@ -17,7 +17,7 @@ import {
 import QRCodeWidget from './QRCodeWidget';
 
 export default function DownloadModal({ product, versions = [], onClose }) {
-  const { user, token, isAuthenticated, openAuthModal, login } = useAuth();
+  const { user, token, isAuthenticated, openAuthModal, login, logout } = useAuth();
 
   // Close with Escape
   useEffect(() => {
@@ -36,6 +36,8 @@ export default function DownloadModal({ product, versions = [], onClose }) {
   const [selectedVersion, setSelectedVersion] = useState(latestVersion);
   const [downloadStarted, setDownloadStarted] = useState(false);
   const [activeMethod, setActiveMethod] = useState('direct'); // 'direct' | 'qr'
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(null);
 
   // Target download endpoint that streams the full real APK package with user auth token
   const targetUrl = token 
@@ -57,11 +59,51 @@ export default function DownloadModal({ product, versions = [], onClose }) {
     }
 
     setDownloadStarted(true);
-    // Background download count logging
-    fetch(`/api/products/${product.id}/download`, { 
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    }).catch(() => {});
+  };
+
+  // Check first, then download. A plain <a download> link would save the server's
+  // error response (e.g. an expired session) as a tiny, corrupt ".apk" file that
+  // Android then refuses to install, with no explanation for the user.
+  const startDownload = async (e) => {
+    if (e) e.preventDefault();
+    if (!isAuthenticated || !token) {
+      handleDownloadClick(e);
+      return;
+    }
+    if (downloading) return;
+
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      const res = await fetch(`${targetUrl}&check=1`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.status === 401) {
+        setDownloadError('Your session has expired. Please sign in again, then tap Download.');
+        if (logout) await logout();
+        openAuthModal({
+          tab: 'login',
+          prompt: `Sign in again to download ${product.name}.`
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setDownloadError(data.error || 'This download isn’t available right now. Please try again in a moment.');
+        return;
+      }
+
+      setDownloadStarted(true);
+      // The server answers with the APK as an attachment (or redirects to its host),
+      // so the browser downloads it and stays on this page.
+      window.location.assign(targetUrl);
+    } catch {
+      setDownloadError('Network problem. Check your connection and try again.');
+    } finally {
+      setDownloading(false);
+    }
   };
 
 
@@ -216,10 +258,11 @@ export default function DownloadModal({ product, versions = [], onClose }) {
                 {/* Authenticated vs Unauthenticated Download Action */}
                 {isAuthenticated ? (
                   <>
-                    <a
-                      href={targetUrl}
-                      download={filename}
-                      onClick={handleDownloadClick}
+                    <button
+                      type="button"
+                      onClick={startDownload}
+                      disabled={downloading}
+                      aria-busy={downloading}
                       className="btn btn-primary btn-block btn-lg"
                       id="modal-confirm-download-btn"
                       style={{
@@ -234,8 +277,35 @@ export default function DownloadModal({ product, versions = [], onClose }) {
                         boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)'
                       }}
                     >
-                      <Download size={19} /> Download Real APK ({selectedVersion.fileSize || product.fileSize || '32 MB'})
-                    </a>
+                      {downloading ? (
+                        <>
+                          <span aria-hidden="true" style={{ width: '18px', height: '18px', border: '2px solid rgba(255,255,255,0.5)', borderTopColor: '#FFFFFF', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                          Preparing download…
+                        </>
+                      ) : (
+                        <>
+                          <Download size={19} /> Download APK ({selectedVersion.fileSize || product.fileSize || '32 MB'})
+                        </>
+                      )}
+                    </button>
+
+                    {downloadError && (
+                      <div role="alert" style={{
+                        marginTop: '12px',
+                        padding: '12px 14px',
+                        backgroundColor: '#FEF2F2',
+                        border: '1px solid #FECACA',
+                        borderRadius: '12px',
+                        color: '#B91C1C',
+                        fontSize: '13px',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px'
+                      }}>
+                        <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
+                        <span>{downloadError}</span>
+                      </div>
+                    )}
 
                     {/* Download Started Confirmation Banner */}
                     {downloadStarted && (
@@ -253,14 +323,14 @@ export default function DownloadModal({ product, versions = [], onClose }) {
                         <p style={{ fontSize: '12px', color: '#475569', margin: '0 0 8px 0' }}>
                           Check your browser downloads tray for <strong style={{ color: '#0F172A' }}>{filename}</strong>
                         </p>
-                        <a
-                          href={targetUrl}
-                          download={filename}
-                          onClick={handleDownloadClick}
-                          style={{ fontSize: '12px', color: '#2563EB', fontWeight: '700', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        <button
+                          type="button"
+                          onClick={startDownload}
+                          disabled={downloading}
+                          style={{ fontSize: '12px', color: '#2563EB', fontWeight: '700', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: '32px' }}
                         >
-                          <Download size={13} /> Click here to restart download
-                        </a>
+                          <Download size={13} /> Didn’t start? Tap to try again
+                        </button>
                       </div>
                     )}
                   </>
@@ -363,20 +433,20 @@ export default function DownloadModal({ product, versions = [], onClose }) {
                           </div>
                         </div>
                         {isAuthenticated ? (
-                          <a
-                            href={`${targetUrl}`}
-                            download={`${product.slug}-v${v.version}.apk`}
+                          <button
+                            type="button"
                             className="btn btn-outline btn-sm"
+                            disabled={downloading}
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedVersion(v);
-                              handleDownloadClick();
+                              startDownload(e);
                             }}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                             title={`Download v${v.version}`}
                           >
                             <Download size={13} /> Download
-                          </a>
+                          </button>
                         ) : (
                           <button
                             type="button"

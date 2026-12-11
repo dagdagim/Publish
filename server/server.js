@@ -128,6 +128,18 @@ app.use((req, res, next) => {
     return next();
   }
 
+  // Requests that write (and downloads, which bump counters and check user tokens)
+  // must see the current MongoDB state first. Every save replaces the whole store
+  // document, so a cold serverless instance still holding the bundled data/db.json
+  // would otherwise overwrite newer production data (users, tokens, products).
+  const isWrite = req.method !== 'GET' && req.method !== 'HEAD';
+  const isDownload = req.path.endsWith('/download-package') || req.path.startsWith('/api/downloads/');
+  if (isWrite || isDownload) {
+    return connectMongo({ force: isWrite })
+      .catch(() => false)
+      .then(() => next());
+  }
+
   const syncing = connectMongo().catch(() => false);
   try {
     const db = readDb();
@@ -273,14 +285,19 @@ function computeCollectionsWithProducts(db) {
 }
 
 // Helper to get authenticated user from Request (Bearer header or query ?token=)
-function getAuthenticatedUser(req) {
+function extractAuthToken(req) {
   const authHeader = req.headers.authorization;
-  let token = null;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.substring(7).trim();
-  } else if (req.query && req.query.token) {
-    token = String(req.query.token).trim();
+    return authHeader.substring(7).trim() || null;
   }
+  if (req.query && req.query.token) {
+    return String(req.query.token).trim() || null;
+  }
+  return null;
+}
+
+function getAuthenticatedUser(req) {
+  const token = extractAuthToken(req);
   if (!token) return null;
 
   if (token.startsWith('tok_admin_')) {
@@ -307,9 +324,37 @@ function getAuthenticatedUser(req) {
   return null;
 }
 
-// Ensure APK downloads require authentication and trigger attachment download with correct MIME type
-app.use('/uploads/apks', (req, res, next) => {
+// On serverless hosting each instance keeps its own in-memory copy of the store,
+// and a cold instance starts from the bundled data/db.json. A token issued by
+// another instance (or since this instance last synced) is therefore unknown here
+// until the store is refreshed. Before rejecting a user token, force one MongoDB
+// refresh and check again. Forced refreshes are throttled so random/invalid tokens
+// can't hammer the database.
+const AUTH_RESYNC_MIN_INTERVAL_MS = 3000;
+let lastAuthResyncAt = 0;
+
+async function resolveAuthenticatedUser(req) {
   const user = getAuthenticatedUser(req);
+  if (user) return user;
+
+  const token = extractAuthToken(req);
+  if (!token || !token.startsWith('tok_usr_')) return null;
+
+  const now = Date.now();
+  if (now - lastAuthResyncAt >= AUTH_RESYNC_MIN_INTERVAL_MS) {
+    lastAuthResyncAt = now;
+    try {
+      await connectMongo({ force: true });
+    } catch (err) {
+      console.warn('[Auth] Store refresh before token check failed:', err.message);
+    }
+  }
+  return getAuthenticatedUser(req);
+}
+
+// Ensure APK downloads require authentication and trigger attachment download with correct MIME type
+app.use('/uploads/apks', async (req, res, next) => {
+  const user = await resolveAuthenticatedUser(req);
   if (!user) {
     return res.status(401).json({
       error: 'Authentication required. Please sign in or create an account to download this application.',
@@ -887,10 +932,43 @@ app.post('/api/products/:id/download', async (req, res) => {
   });
 });
 
+// Find the APK file on disk for a product. Returns null when there is none.
+// Never substitutes another app's package, and tolerates a missing uploads folder.
+function resolveLocalApkPath(product) {
+  const apksDir = path.join(UPLOADS_DIR, 'apks');
+  const candidates = [];
+
+  if (product.apkUrl && product.apkUrl.startsWith('/uploads/')) {
+    candidates.push(path.join(UPLOADS_DIR, product.apkUrl.replace(/^\/uploads\//, '')));
+  } else if (product.apkUrl && product.apkUrl.startsWith('/api/downloads/')) {
+    candidates.push(path.join(apksDir, product.apkUrl.replace(/^\/api\/downloads\//, '')));
+  }
+  candidates.push(path.join(apksDir, `${product.slug}-v${product.version || '1.0.0'}.apk`));
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+
+  try {
+    if (fs.existsSync(apksDir)) {
+      const slug = String(product.slug || '').toLowerCase();
+      const match = fs.readdirSync(apksDir).find(f => slug && f.toLowerCase().includes(slug) && f.endsWith('.apk'));
+      if (match) return path.join(apksDir, match);
+    }
+  } catch (err) {
+    console.warn('[Download] Could not scan APK folder:', err.message);
+  }
+  return null;
+}
+
+function isExternalUrl(url) {
+  return typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'));
+}
+
 // Dedicated Real APK Streaming & Metric Logging Endpoint
 app.get('/api/products/:id/download-package', async (req, res) => {
   // Enforce account creation or login to download apps
-  const authenticatedUser = getAuthenticatedUser(req);
+  const authenticatedUser = await resolveAuthenticatedUser(req);
   if (!authenticatedUser) {
     return res.status(401).json({
       error: 'Authentication required. Please sign in or create an account to download this application.',
@@ -906,6 +984,18 @@ app.get('/api/products/:id/download-package', async (req, res) => {
     product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
   }
   if (!product) return res.status(404).json({ error: 'Product not found' });
+
+  // Pre-flight check used by the download button: confirms the user is signed in
+  // and the product has a package, without redirecting or counting a download.
+  if (req.query.check === '1') {
+    const hasPackage = isExternalUrl(product.apkUrl)
+      || (process.env.VERCEL && Boolean(product.apkUrl))
+      || Boolean(resolveLocalApkPath(product));
+    if (!hasPackage) {
+      return res.status(404).json({ error: 'This app does not have a downloadable package yet.' });
+    }
+    return res.json({ ok: true });
+  }
 
   // Increment download count
   product.downloadCount = (product.downloadCount || 0) + 1;
@@ -925,35 +1015,7 @@ app.get('/api/products/:id/download-package', async (req, res) => {
     return res.redirect(product.apkUrl);
   }
 
-  let targetPath = null;
-  // If product has a specific apkUrl assigned (e.g. from developer upload)
-  if (product.apkUrl) {
-    if (product.apkUrl.startsWith('/uploads/')) {
-      const relPath = product.apkUrl.replace(/^\/uploads\//, '');
-      targetPath = path.join(UPLOADS_DIR, relPath);
-    } else if (product.apkUrl.startsWith('/api/downloads/')) {
-      const fn = product.apkUrl.replace(/^\/api\/downloads\//, '');
-      targetPath = path.join(UPLOADS_DIR, 'apks', fn);
-    }
-  }
-
-  // Check by clean slug and version on disk if not located yet
-  if (!targetPath || !fs.existsSync(targetPath)) {
-    const candidateName = `${product.slug}-v${product.version || '1.0.0'}.apk`;
-    const candidatePath = path.join(UPLOADS_DIR, 'apks', candidateName);
-    if (fs.existsSync(candidatePath)) {
-      targetPath = candidatePath;
-    } else {
-      // Check if any file in uploads/apks contains the slug
-      const allFiles = fs.readdirSync(path.join(UPLOADS_DIR, 'apks'));
-      const matchingFile = allFiles.find(f => f.toLowerCase().includes(product.slug.toLowerCase()) && f.endsWith('.apk'));
-      if (matchingFile) {
-        targetPath = path.join(UPLOADS_DIR, 'apks', matchingFile);
-      } else {
-        targetPath = path.join(UPLOADS_DIR, 'apks', 'football-quiz-v1.2.0.apk');
-      }
-    }
-  }
+  const targetPath = resolveLocalApkPath(product);
 
   if (targetPath && fs.existsSync(targetPath)) {
     if (process.env.VERCEL) {
@@ -968,13 +1030,13 @@ app.get('/api/products/:id/download-package', async (req, res) => {
     return res.sendFile(targetPath);
   }
 
-  res.status(404).json({ error: 'APK package not found' });
+  res.status(404).json({ error: 'The APK file for this app is not available right now.' });
 });
 
 // Real APK file download streaming endpoint by filename
-app.get('/api/downloads/:filename', (req, res) => {
+app.get('/api/downloads/:filename', async (req, res) => {
   // Enforce account creation or login to download apps
-  const authenticatedUser = getAuthenticatedUser(req);
+  const authenticatedUser = await resolveAuthenticatedUser(req);
   if (!authenticatedUser) {
     return res.status(401).json({
       error: 'Authentication required. Please sign in or create an account to download this application.',
@@ -1006,9 +1068,8 @@ app.get('/api/downloads/:filename', (req, res) => {
     }
   }
 
-  // Fallback to verified full-size football quiz apk if still not found
-  if (!fs.existsSync(targetPath)) {
-    targetPath = path.join(UPLOADS_DIR, 'apks', 'football-quiz-v1.2.0.apk');
+  if (!fs.existsSync(targetPath) && product) {
+    targetPath = resolveLocalApkPath(product) || targetPath;
   }
 
   if (fs.existsSync(targetPath)) {
@@ -1384,8 +1445,8 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // User Session / Profile: GET /api/auth/me
-app.get('/api/auth/me', (req, res) => {
-  const user = getAuthenticatedUser(req);
+app.get('/api/auth/me', async (req, res) => {
+  const user = await resolveAuthenticatedUser(req);
   if (!user) {
     return res.status(401).json({ error: 'Not authenticated', authenticated: false });
   }
