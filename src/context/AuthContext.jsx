@@ -152,13 +152,14 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const loginWithGoogle = async (googleUser) => {
+  // credential: the ID token Google Identity Services returns after the user picks an account
+  const loginWithGoogle = async (credential) => {
     const res = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(googleUser)
+      body: JSON.stringify({ credential })
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || 'Failed to authenticate with Google.');
     }

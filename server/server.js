@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import dotenv from 'dotenv';
@@ -1286,67 +1287,138 @@ app.post('/api/auth/verify-otp', async (req, res) => {
 });
 
 // Google Instant / Callback Auth: POST /api/auth/google
+// ─── Google Sign-In (Google Identity Services ID token) ───
+const GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+const GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com']);
+let googleCertsCache = { keys: null, expiresAt: 0 };
+
+function getGoogleClientId() {
+  return (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim() || null;
+}
+
+async function getGoogleSigningKeys(forceRefresh = false) {
+  if (!forceRefresh && googleCertsCache.keys && Date.now() < googleCertsCache.expiresAt) {
+    return googleCertsCache.keys;
+  }
+  const response = await fetch(GOOGLE_CERTS_URL);
+  if (!response.ok) throw new Error(`Could not load Google signing keys (${response.status}).`);
+  const body = await response.json();
+  const maxAge = Number((response.headers.get('cache-control') || '').match(/max-age=(\d+)/)?.[1] || 3600);
+  googleCertsCache = { keys: body.keys || [], expiresAt: Date.now() + maxAge * 1000 };
+  return googleCertsCache.keys;
+}
+
+function decodeJwtSegment(segment) {
+  return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
+}
+
+// Verifies a Google ID token's signature, issuer, audience and expiry. Returns its payload.
+async function verifyGoogleIdToken(idToken, clientId) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) throw new Error('Malformed Google credential.');
+
+  const header = decodeJwtSegment(parts[0]);
+  const payload = decodeJwtSegment(parts[1]);
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported Google credential.');
+
+  let jwk = (await getGoogleSigningKeys()).find(k => k.kid === header.kid);
+  if (!jwk) jwk = (await getGoogleSigningKeys(true)).find(k => k.kid === header.kid);
+  if (!jwk) throw new Error('Unknown Google signing key.');
+
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signatureOk = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    publicKey,
+    Buffer.from(parts[2], 'base64url')
+  );
+  if (!signatureOk) throw new Error('Invalid Google credential signature.');
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!GOOGLE_ISSUERS.has(payload.iss)) throw new Error('Wrong credential issuer.');
+  if (payload.aud !== clientId) throw new Error('Credential was issued for a different app.');
+  if (!payload.exp || payload.exp < nowSec - 60) throw new Error('Google credential has expired.');
+  if (payload.iat && payload.iat > nowSec + 300) throw new Error('Google credential is not valid yet.');
+
+  return payload;
+}
+
+// Public config the client needs to render the Google button
+app.get('/api/auth/config', (req, res) => {
+  res.json({ googleClientId: getGoogleClientId() });
+});
+
+// Google sign-in: POST /api/auth/google  { credential: <Google ID token> }
 app.post('/api/auth/google', async (req, res) => {
-  const { email, name, avatar } = req.body || {};
-  if (!email || !email.trim()) {
-    return res.status(400).json({ error: 'Google email is required.' });
+  const clientId = getGoogleClientId();
+  if (!clientId) {
+    return res.status(503).json({ error: 'Google sign-in is not configured on this server.' });
   }
 
-  const cleanEmail = email.toLowerCase().trim();
+  const { credential } = req.body || {};
+  if (!credential || typeof credential !== 'string') {
+    return res.status(400).json({ error: 'Google credential is required.' });
+  }
+
+  let payload;
+  try {
+    payload = await verifyGoogleIdToken(credential, clientId);
+  } catch (err) {
+    console.warn('[auth/google] rejected credential:', err.message);
+    return res.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' });
+  }
+
+  if (!payload.email || payload.email_verified === false || payload.email_verified === 'false') {
+    return res.status(401).json({ error: 'This Google account has no verified email address.' });
+  }
+
+  const cleanEmail = String(payload.email).toLowerCase().trim();
   const db = readDb();
   db.users = db.users || [];
 
-  let user = db.users.find(u => u.email.toLowerCase() === cleanEmail);
+  let user = db.users.find(u => (u.email || '').toLowerCase() === cleanEmail);
   const token = `tok_usr_${Date.now()}_${Math.random().toString(36).substr(2, 10)}`;
+  const isNewUser = !user;
 
   if (user) {
     user.tokens = user.tokens || [];
     user.tokens.push(token);
     if (user.tokens.length > 10) user.tokens = user.tokens.slice(-10);
-    await saveData(db);
-
-    return res.json({
-      success: true,
-      message: 'Signed in with Google.',
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        avatar: user.avatar,
-        createdAt: user.createdAt,
-        isGoogle: true
-      }
-    });
+    user.isGoogle = true;
+    user.emailVerified = true;
+    user.googleId = user.googleId || payload.sub;
+    if (payload.picture) user.picture = payload.picture;
+  } else {
+    const finalName = (payload.name || payload.given_name || cleanEmail.split('@')[0]).trim();
+    const initials = finalName.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'G';
+    user = {
+      id: `usr-g-${Date.now()}`,
+      name: finalName,
+      email: cleanEmail,
+      password: `g_oauth_${crypto.randomBytes(12).toString('hex')}`,
+      avatar: initials,
+      picture: payload.picture || null,
+      googleId: payload.sub,
+      isGoogle: true,
+      emailVerified: true,
+      tokens: [token],
+      createdAt: new Date().toISOString()
+    };
+    db.users.push(user);
   }
 
-  const finalName = name || cleanEmail.split('@')[0];
-  const initials = avatar || finalName.trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'G';
-
-  user = {
-    id: `usr-g-${Date.now()}`,
-    name: finalName,
-    email: cleanEmail,
-    password: `g_oauth_${Math.random().toString(36).substr(2, 10)}`,
-    avatar: initials,
-    isGoogle: true,
-    emailVerified: true,
-    tokens: [token],
-    createdAt: new Date().toISOString()
-  };
-
-  db.users.push(user);
   await saveData(db);
 
   return res.json({
     success: true,
-    message: 'Google account connected successfully.',
+    message: isNewUser ? 'Google account connected successfully.' : 'Signed in with Google.',
     token,
     user: {
       id: user.id,
       name: user.name,
       email: user.email,
       avatar: user.avatar,
+      picture: user.picture || null,
       createdAt: user.createdAt,
       isGoogle: true
     }

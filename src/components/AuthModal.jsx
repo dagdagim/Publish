@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import GoogleSignInButton from './GoogleSignInButton';
 import { 
   X, 
   Lock, 
@@ -76,6 +77,7 @@ export default function AuthModal() {
 
   // Statuses
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
   const [isDelivered, setIsDelivered] = useState(true);
@@ -176,7 +178,24 @@ export default function AuthModal() {
     }
   };
 
-  // Google Login Flow: Select account and send OTP
+  // Google Identity Services: the user picked an account on Google's own chooser.
+  // The signed ID token is verified by the server, so no email code is needed.
+  const handleGoogleCredential = async (credential) => {
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    setGoogleBusy(true);
+    try {
+      await loginWithGoogle(credential);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+      setGoogleBusy(false);
+    }
+  };
+
+  // Fallback Google flow (only when Google sign-in is not configured): email + OTP
   const handleSelectGoogleAccount = async (selectedEmail, selectedName = '') => {
     setError(null);
     setLoading(true);
@@ -707,34 +726,45 @@ export default function AuthModal() {
                 </div>
               )}
 
-              {/* GOOGLE ONE-CLICK BUTTON */}
-              <button
-                type="button"
-                onClick={() => setModalMode('google-picker')}
-                style={{
-                  width: '100%',
-                  height: '46px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1.5px solid #CBD5E1',
-                  borderRadius: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  fontSize: '14px',
-                  fontWeight: '700',
-                  color: '#1E293B',
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-                  marginBottom: '16px',
-                  transition: 'all 0.15s'
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; e.currentTarget.style.borderColor = '#94A3B8'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#CBD5E1'; }}
-              >
-                <GoogleIcon />
-                <span>Continue with Google</span>
-              </button>
+              {/* GOOGLE SIGN-IN: Google's account chooser, no email code */}
+              <GoogleSignInButton
+                onCredential={handleGoogleCredential}
+                text={authModalTab === 'register' ? 'signup_with' : 'continue_with'}
+                fallback={(
+                  <button
+                    type="button"
+                    onClick={() => setModalMode('google-picker')}
+                    style={{
+                      width: '100%',
+                      height: '46px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1.5px solid #CBD5E1',
+                      borderRadius: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '10px',
+                      fontSize: '14px',
+                      fontWeight: '700',
+                      color: '#1E293B',
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                      marginBottom: '16px',
+                      transition: 'all 0.15s'
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F8FAFC'; e.currentTarget.style.borderColor = '#94A3B8'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#CBD5E1'; }}
+                  >
+                    <GoogleIcon />
+                    <span>Continue with Google</span>
+                  </button>
+                )}
+              />
+              {googleBusy && (
+                <p role="status" style={{ textAlign: 'center', fontSize: '12.5px', fontWeight: 600, color: '#2563EB', margin: '-6px 0 12px' }}>
+                  Signing you in with Google…
+                </p>
+              )}
 
               {/* Divider */}
               <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 16px 0' }}>
