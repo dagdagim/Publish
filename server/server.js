@@ -219,8 +219,8 @@ function toProductSummary(p, { includeCover = false, maxScreenshots = 0 } = {}) 
     isLatest: p.isLatest,
     isGame: p.isGame,
     isWebApp: p.isWebApp,
-    webUrl: p.webUrl,
-    apkUrl: p.apkUrl,
+    webUrl: cleanUrl(p.webUrl),
+    apkUrl: cleanUrl(p.apkUrl),
     packageId: p.packageId,
     tags: p.tags,
     createdAt: p.createdAt
@@ -598,6 +598,7 @@ app.get('/api/products/:slug', async (req, res) => {
 
 // POST /api/products (Submit new product - Play Store Console compatible)
 app.post('/api/products', async (req, res) => {
+  sanitizeUrlFields(req.body);
   const db = readDb();
   const {
     name,
@@ -728,6 +729,7 @@ app.post('/api/products', async (req, res) => {
 
 // PUT /api/products/:id (Update existing product metadata or release new version)
 app.put('/api/products/:id', async (req, res) => {
+  sanitizeUrlFields(req.body);
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Product not found' });
@@ -777,6 +779,7 @@ app.put('/api/products/:id', async (req, res) => {
 
 // POST /api/products/:id/releases (Dedicated New Version Release Endpoint)
 app.post('/api/products/:id/releases', async (req, res) => {
+  sanitizeUrlFields(req.body);
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (idx === -1) return res.status(404).json({ error: 'Product not found' });
@@ -938,11 +941,12 @@ app.post('/api/products/:id/download', async (req, res) => {
 function resolveLocalApkPath(product) {
   const apksDir = path.join(UPLOADS_DIR, 'apks');
   const candidates = [];
+  const apkUrl = cleanUrl(product.apkUrl);
 
-  if (product.apkUrl && product.apkUrl.startsWith('/uploads/')) {
-    candidates.push(path.join(UPLOADS_DIR, product.apkUrl.replace(/^\/uploads\//, '')));
-  } else if (product.apkUrl && product.apkUrl.startsWith('/api/downloads/')) {
-    candidates.push(path.join(apksDir, product.apkUrl.replace(/^\/api\/downloads\//, '')));
+  if (apkUrl && apkUrl.startsWith('/uploads/')) {
+    candidates.push(path.join(UPLOADS_DIR, apkUrl.replace(/^\/uploads\//, '')));
+  } else if (apkUrl && apkUrl.startsWith('/api/downloads/')) {
+    candidates.push(path.join(apksDir, apkUrl.replace(/^\/api\/downloads\//, '')));
   }
   candidates.push(path.join(apksDir, `${product.slug}-v${product.version || '1.0.0'}.apk`));
 
@@ -962,8 +966,30 @@ function resolveLocalApkPath(product) {
   return null;
 }
 
+// Clean a stored link: strip spaces and invisible characters pasted along with it,
+// and add https:// to a bare domain such as "example.vercel.app/app.apk".
+// Without this, " https://..." is treated as a relative path and the redirect breaks.
+function cleanUrl(url) {
+  if (typeof url !== 'string') return url ?? null;
+  const value = url.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value) || value.startsWith('/')) return value;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/|$)/i.test(value)) return `https://${value}`;
+  return value;
+}
+
 function isExternalUrl(url) {
-  return typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'));
+  const value = cleanUrl(url);
+  return typeof value === 'string' && /^https?:\/\//i.test(value);
+}
+
+// Clean the link fields of a product create/update request in place.
+function sanitizeUrlFields(body) {
+  if (!body || typeof body !== 'object') return body;
+  for (const key of ['apkUrl', 'webUrl']) {
+    if (typeof body[key] === 'string') body[key] = cleanUrl(body[key]);
+  }
+  return body;
 }
 
 // Dedicated Real APK Streaming & Metric Logging Endpoint
@@ -990,7 +1016,7 @@ app.get('/api/products/:id/download-package', async (req, res) => {
   // and the product has a package, without redirecting or counting a download.
   if (req.query.check === '1') {
     const hasPackage = isExternalUrl(product.apkUrl)
-      || (process.env.VERCEL && Boolean(product.apkUrl))
+      || (process.env.VERCEL && Boolean(cleanUrl(product.apkUrl)))
       || Boolean(resolveLocalApkPath(product));
     if (!hasPackage) {
       return res.status(404).json({ error: 'This app does not have a downloadable package yet.' });
@@ -1007,13 +1033,14 @@ app.get('/api/products/:id/download-package', async (req, res) => {
   await saveData(db);
 
   // If product has an external URL (e.g. GitHub Releases, Firebase, Supabase, Google Drive, S3)
-  if (product.apkUrl && (product.apkUrl.startsWith('http://') || product.apkUrl.startsWith('https://'))) {
-    return res.redirect(product.apkUrl);
+  const apkUrl = cleanUrl(product.apkUrl);
+  if (isExternalUrl(apkUrl)) {
+    return res.redirect(apkUrl);
   }
 
   // When running on Vercel serverless, redirect to static asset to avoid 4.5 MB serverless response limit
-  if (process.env.VERCEL && product.apkUrl) {
-    return res.redirect(product.apkUrl);
+  if (process.env.VERCEL && apkUrl) {
+    return res.redirect(apkUrl);
   }
 
   const targetPath = resolveLocalApkPath(product);
@@ -1052,20 +1079,20 @@ app.get('/api/downloads/:filename', async (req, res) => {
 
   // When running on Vercel serverless, redirect to static asset
   if (process.env.VERCEL) {
-    if (product && product.apkUrl) {
-      return res.redirect(product.apkUrl);
+    const apkUrl = product ? cleanUrl(product.apkUrl) : null;
+    if (apkUrl && !apkUrl.startsWith('/api/downloads/')) {
+      return res.redirect(apkUrl);
     }
-    return res.redirect(`/uploads/apks/${filename}`);
+    return res.redirect(`/uploads/apks/${encodeURIComponent(filename)}`);
   }
 
   let targetPath = path.join(UPLOADS_DIR, 'apks', filename);
 
   // If specific file is not on disk, search for matching product in database
   if (!fs.existsSync(targetPath)) {
-    if (product && product.apkUrl) {
-      if (product.apkUrl.startsWith('/uploads/')) {
-        targetPath = path.join(UPLOADS_DIR, product.apkUrl.replace(/^\/uploads\//, ''));
-      }
+    const apkUrl = product ? cleanUrl(product.apkUrl) : null;
+    if (apkUrl && apkUrl.startsWith('/uploads/')) {
+      targetPath = path.join(UPLOADS_DIR, apkUrl.replace(/^\/uploads\//, ''));
     }
   }
 
