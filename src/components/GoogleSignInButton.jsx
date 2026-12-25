@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const GSI_SRC = 'https://accounts.google.com/gsi/client';
+const GSI_SRC = 'https://accounts.google.com/gsi/client?hl=en';
 
 let configPromise = null;
 let scriptPromise = null;

@@ -1,157 +1,103 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { CheckCircle2, Globe, Mail, Layers, Smartphone, Gamepad2 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+
+const FILTERS = [
+  ['all', 'All'],
+  ['apps', 'Android apps'],
+  ['web', 'Web apps'],
+  ['games', 'Games']
+];
+
+function matches(p, f) {
+  const isWeb = p.isWebApp || p.platform === 'Web';
+  if (f === 'apps') return !isWeb && !p.isGame;
+  if (f === 'web') return isWeb;
+  if (f === 'games') return p.isGame;
+  return true;
+}
 
 export default function PublisherPage() {
   const { slug } = useParams();
   const publisherSlug = slug || 'tobiyastudio';
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'apps' | 'games' | 'web'
-  const [following, setFollowing] = useState(false);
+  const [status, setStatus] = useState('loading');
+  const [filter, setFilter] = useState('all');
+
+  useDocumentTitle(data?.publisher?.name || (status === 'missing' ? 'Developer not found' : null));
 
   useEffect(() => {
-    setLoading(true);
-    fetch(`/api/publishers/${publisherSlug}`)
-      .then(res => res.json())
-      .then(resData => {
-        setData(resData);
-        setLoading(false);
+    let alive = true;
+    setStatus('loading');
+    fetch(`/api/publishers/${encodeURIComponent(publisherSlug)}`)
+      .then(res => {
+        if (res.status === 404) throw Object.assign(new Error(), { missing: true });
+        if (!res.ok) throw new Error();
+        return res.json();
       })
-      .catch(err => {
-        console.error(err);
-        setLoading(false);
-      });
+      .then(json => { if (alive) { setData(json); setStatus('ready'); } })
+      .catch(err => { if (alive) setStatus(err.missing ? 'missing' : 'error'); });
+    return () => { alive = false; };
   }, [publisherSlug]);
 
-  if (loading) {
+  if (status === 'loading') {
     return (
-      <div style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
-        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-        <p style={{ marginTop: '16px', fontSize: '14px' }}>Loading publisher profile...</p>
+      <div className="container catalog" aria-busy="true">
+        <div className="skeleton skeleton-line" style={{ width: '30%', height: 32 }} />
+        <div className="card-grid">{[0, 1, 2].map(i => <div key={i} className="skeleton skeleton-card" />)}</div>
       </div>
     );
   }
 
-  if (!data || !data.publisher) {
+  if (status !== 'ready' || !data?.publisher) {
     return (
-      <div className="container" style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '8px' }}>Publisher Not Found</h2>
-        <p style={{ color: '#64748B', marginBottom: '24px' }}>The publisher you are looking for does not exist.</p>
-        <Link to="/" className="btn btn-primary">Return to Marketplace</Link>
+      <div className="container empty-state not-found">
+        <h1 className="catalog-title">{status === 'missing' ? 'Developer not found' : "This page didn't load"}</h1>
+        <p className="catalog-lead">{status === 'missing' ? 'The link may be old.' : 'Check your connection and try again.'}</p>
+        <Link to="/" className="btn btn-primary">Go to the home page</Link>
       </div>
     );
   }
 
   const { publisher, products = [] } = data;
-
-  const filteredProducts = products.filter(p => {
-    if (activeFilter === 'apps') return !p.isWebApp && !p.isGame;
-    if (activeFilter === 'games') return p.isGame;
-    if (activeFilter === 'web') return p.isWebApp;
-    return true;
-  });
+  const available = FILTERS.filter(([f]) => f === 'all' || products.some(p => matches(p, f)));
+  const shown = products.filter(p => matches(p, filter));
 
   return (
-    <div style={{ paddingBottom: '64px' }}>
-      {/* Publisher Banner & Header */}
-      <section style={{ backgroundColor: '#FFFFFF', borderBottom: '1px solid #E2E8F0', padding: 'clamp(28px, 5vw, 48px) 0 clamp(24px, 4vw, 36px)' }}>
-        <div className="container">
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '32px', flexWrap: 'wrap' }}>
-            <div className="pd-header-main" style={{ alignItems: 'center' }}>
-              <img
-                src={publisher.avatar}
-                alt={publisher.name}
-                className="pd-icon"
-                style={{ borderRadius: '24px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-md)', objectFit: 'cover' }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
-                    {publisher.name}
-                  </h1>
-                  {publisher.verified && (
-                    <span title="Verified Publisher" style={{ display: 'inline-flex', color: '#2563EB' }}>
-                      <CheckCircle2 size={22} fill="#2563EB" color="#FFFFFF" />
-                    </span>
-                  )}
-                </div>
-
-                <p style={{ fontSize: 'clamp(14px, 2.2vw, 16px)', color: '#475569', marginBottom: '14px', maxWidth: '580px' }}>
-                  "{publisher.tagline}"
-                </p>
-
-                {/* Stats Counters */}
-                <div style={{ display: 'flex', gap: '8px 24px', flexWrap: 'wrap', fontSize: '13.5px' }}>
-                  <div>
-                    <strong style={{ fontSize: '16px', color: '#0F172A' }}>{publisher.appsCount || products.length}</strong>{' '}
-                    <span style={{ color: '#64748B' }}>Apps</span>
-                  </div>
-                  <div>
-                    <strong style={{ fontSize: '16px', color: '#0F172A' }}>{publisher.webAppsCount || 2}</strong>{' '}
-                    <span style={{ color: '#64748B' }}>Web Apps</span>
-                  </div>
-                  <div>
-                    <strong style={{ fontSize: '16px', color: '#0F172A' }}>{publisher.gamesCount || 1}</strong>{' '}
-                    <span style={{ color: '#64748B' }}>Games</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Follow & Publisher Actions */}
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-              <button
-                onClick={() => setFollowing(!following)}
-                className={`btn ${following ? 'btn-outline' : 'btn-primary'} btn-lg`}
-                id="publisher-follow-btn"
-              >
-                {following ? 'Following ✓' : '+ Follow Studio'}
-              </button>
-            </div>
-          </div>
+    <div className="container catalog">
+      <header className="publisher-head">
+        <img src={publisher.avatar} alt="" width="88" height="88" className="publisher-avatar" />
+        <div>
+          <h1 className="catalog-title">{publisher.name}</h1>
+          {publisher.tagline && <p className="catalog-lead">{publisher.tagline}</p>}
+          <p className="publisher-count">{products.length} {products.length === 1 ? 'app' : 'apps'} on TobiyaStudio</p>
         </div>
-      </section>
+      </header>
 
-      {/* Catalog & Filter Navigation */}
-      <div className="container" style={{ paddingTop: '36px', paddingBottom: '36px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0F172A' }}>
-            Our Products
-          </h2>
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'apps', label: 'Apps' },
-              { id: 'games', label: 'Games' },
-              { id: 'web', label: 'Web Apps' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveFilter(tab.id)}
-                className={`btn btn-sm ${activeFilter === tab.id ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ borderRadius: '9999px', padding: '5px 14px' }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+      {available.length > 2 && (
+        <div className="pill-row" role="group" aria-label="Show">
+          {available.map(([f, label]) => (
+            <button
+              key={f}
+              type="button"
+              className={`pill${filter === f ? ' is-active' : ''}`}
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {label} <span className="pill-count">{products.filter(p => matches(p, f)).length}</span>
+            </button>
+          ))}
         </div>
+      )}
 
-        {filteredProducts.length > 0 ? (
-          <div className="grid-4">
-            {filteredProducts.map(p => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '48px', backgroundColor: '#F8FAFC', borderRadius: '16px', border: '1px dashed #CBD5E1' }}>
-            <p style={{ color: '#64748B' }}>No products found in this category.</p>
-          </div>
-        )}
-      </div>
+      {shown.length > 0 ? (
+        <div className="card-grid">
+          {shown.map(p => <ProductCard key={p.id} product={p} />)}
+        </div>
+      ) : (
+        <div className="empty-state"><p>No apps here yet.</p></div>
+      )}
     </div>
   );
 }

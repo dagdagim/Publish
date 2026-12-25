@@ -1,811 +1,375 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Star, Download, ExternalLink, ShieldCheck, CheckCircle2, ChevronRight, Share2, AlertCircle, Calendar, HardDrive, Smartphone, Globe, Layers, User, Lock, RefreshCw, Heart } from 'lucide-react';
-import { PhoneMockup, LaptopMockup } from '../components/DeviceMockup';
-import { StarRating } from '../components/StarRating';
-import DownloadModal from '../components/DownloadModal';
-import ProductCard from '../components/ProductCard';
+import { Star, Download, ExternalLink, Heart, Share2, Check, ChevronRight, X } from 'lucide-react';
+import ProductCard, { formatCount, reviewLabel } from '../components/ProductCard';
 import QRCodeWidget from '../components/QRCodeWidget';
-import SecurityBadge from '../components/SecurityBadge';
 import ReviewSection from '../components/ReviewSection';
-import { useAuth } from '../context/AuthContext';
+import { useAppActions } from '../hooks/useAppActions';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { showToast } from '../utils/download';
+
+const WISHLIST_KEY = 'tobiyastudio_wishlist';
+
+function compareVersionNames(a = '', b = '') {
+  const pa = String(a).split(/[^0-9]+/).filter(Boolean).map(Number);
+  const pb = String(b).split(/[^0-9]+/).filter(Boolean).map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// One entry per version name, newest first.
+export function tidyVersions(versions = []) {
+  const byName = new Map();
+  versions.forEach(v => {
+    const key = String(v.version || '').trim();
+    if (!key) return;
+    const prev = byName.get(key);
+    if (!prev || Number(v.versionCode || 0) > Number(prev.versionCode || 0)) byName.set(key, v);
+  });
+  return [...byName.values()].sort((a, b) => {
+    const code = Number(b.versionCode || 0) - Number(a.versionCode || 0);
+    return code || compareVersionNames(b.version, a.version);
+  });
+}
+
+function useSaved(product) {
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!product) return undefined;
+    const check = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+        setSaved(list.some(item => item.id === product.id));
+      } catch { setSaved(false); }
+    };
+    check();
+    window.addEventListener('wishlist-updated', check);
+    return () => window.removeEventListener('wishlist-updated', check);
+  }, [product?.id]);
+
+  const toggle = () => {
+    try {
+      let list = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+      list = saved ? list.filter(item => item.id !== product.id) : [...list, product];
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+      setSaved(!saved);
+      window.dispatchEvent(new Event('wishlist-updated'));
+    } catch { /* storage full or blocked */ }
+  };
+  return [saved, toggle];
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="container pd" aria-busy="true" aria-label="Loading app">
+      <div className="pd-head">
+        <div className="skeleton pd-skel-icon" />
+        <div style={{ flex: 1 }}>
+          <div className="skeleton skeleton-line" style={{ width: '40%', height: 28 }} />
+          <div className="skeleton skeleton-line" style={{ width: '70%' }} />
+          <div className="skeleton skeleton-line" style={{ width: '30%' }} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ProductDetailPage() {
-  const { isAuthenticated, requireAuth, token } = useAuth();
   const { slug } = useParams();
+  const { getApp } = useAppActions();
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview');
-  const [showDownloadModal, setShowDownloadModal] = useState(false);
-  const [selectedScreenshot, setSelectedScreenshot] = useState(null);
-  const [isSaved, setIsSaved] = useState(false);
+  const [status, setStatus] = useState('loading');
+  const [shot, setShot] = useState(null);
+  const [copied, setCopied] = useState(false);
 
-  // Close the screenshot lightbox with Escape
-  useEffect(() => {
-    if (!selectedScreenshot) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setSelectedScreenshot(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedScreenshot]);
-
-  // Tabs act as jump links to each section of the page
-  const TAB_TARGETS = {
-    overview: 'pd-about',
-    screenshots: 'pd-screenshots',
-    features: 'pd-features',
-    'what-is-new': 'pd-whatsnew',
-    information: 'pd-info',
-    reviews: 'reviews-section'
-  };
-
-  const handleTabClick = (tab) => {
-    setActiveTab(tab);
-    const el = document.getElementById(TAB_TARGETS[tab]);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const handleOpenDownload = () => {
-    if (!data || !data.product) return;
-    requireAuth(() => {
-      setShowDownloadModal(true);
-    }, {
-      tab: 'register',
-      prompt: `Create a free account or sign in to download ${data.product.name} APK.`
-    });
-  };
+  const product = data?.product;
+  const [saved, toggleSaved] = useSaved(product);
+  useDocumentTitle(product ? product.name : status === 'missing' ? 'App not found' : null);
 
   useEffect(() => {
-    if (data && data.product) {
-      try {
-        const stored = localStorage.getItem('tobiyastudio_wishlist');
-        if (stored) {
-          const list = JSON.parse(stored);
-          setIsSaved(list.some(item => item.id === data.product.id));
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    }
-  }, [data]);
-
-  const handleToggleWishlist = () => {
-    if (!data || !data.product) return;
-    try {
-      const stored = localStorage.getItem('tobiyastudio_wishlist');
-      let list = stored ? JSON.parse(stored) : [];
-      if (isSaved) {
-        list = list.filter(item => item.id !== data.product.id);
-        setIsSaved(false);
-      } else {
-        list.push(data.product);
-        setIsSaved(true);
-      }
-      localStorage.setItem('tobiyastudio_wishlist', JSON.stringify(list));
-      window.dispatchEvent(new Event('wishlist-updated'));
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  useEffect(() => {
-    setLoading(true);
-    fetch(`/api/products/${slug}`)
+    let alive = true;
+    setStatus('loading');
+    fetch(`/api/products/${encodeURIComponent(slug)}`)
       .then(res => {
-        if (!res.ok) throw new Error('Not found');
+        if (res.status === 404) throw Object.assign(new Error('missing'), { missing: true });
+        if (!res.ok) throw new Error('failed');
         return res.json();
       })
-      .then(resData => {
-        setData(resData);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error(err);
-        setData(null);
-        setLoading(false);
-      });
+      .then(json => { if (alive) { setData(json); setStatus('ready'); window.scrollTo(0, 0); } })
+      .catch(err => { if (alive) { setData(null); setStatus(err.missing ? 'missing' : 'error'); } });
+    return () => { alive = false; };
   }, [slug]);
 
-  const handleReviewSubmit = async (e) => {
-    e.preventDefault();
-    if (!reviewComment.trim()) return;
+  useEffect(() => {
+    if (!shot) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setShot(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shot]);
 
-    setSubmittingReview(true);
+  if (status === 'loading') return <DetailSkeleton />;
+
+  if (status !== 'ready' || !product) {
+    const missing = status === 'missing';
+    return (
+      <div className="container empty-state" style={{ padding: '72px 0' }}>
+        <h1 className="catalog-title">{missing ? 'App not found' : "This app didn't load"}</h1>
+        <p className="catalog-lead">
+          {missing ? 'It may have been removed, or the link has a typo.' : 'Check your connection and try again.'}
+        </p>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {!missing && <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>}
+          <Link to="/explore" className={`btn ${missing ? 'btn-primary' : 'btn-outline'}`}>Browse all apps</Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { versions = [], publisher, related = [] } = data;
+  const isWeb = product.isWebApp || product.platform === 'Web';
+  const kind = isWeb ? 'web app' : product.isGame ? 'game' : 'app';
+  const hasRating = Number(product.reviewCount) > 0 && Number(product.rating) > 0;
+  const downloads = formatCount(product.downloadCount);
+  const history = tidyVersions(versions);
+  const latest = history[0];
+  const whatsNew = (latest && latest.releaseNotes) || product.releaseNotes || '';
+  const screenshots = (product.screenshots || []).filter(Boolean);
+  const features = (product.features || []).filter(f => f && String(f).trim());
+  const safety = product.dataSafety;
+  const collected = safety?.collectedTypes?.filter(Boolean) || [];
+  const publisherSlug = publisher ? publisher.slug : 'tobiyastudio';
+
+  const sections = [
+    screenshots.length && ['pd-shots', 'Screenshots'],
+    ['pd-about', 'About'],
+    whatsNew && ['pd-new', "What's new"],
+    ['pd-info', 'Details'],
+    ['pd-reviews', 'Reviews']
+  ].filter(Boolean);
+
+  const share = async () => {
+    const url = `${window.location.origin}/product/${product.slug}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: product.name, text: product.shortDescription || product.name, url }); } catch { /* cancelled */ }
+      return;
+    }
     try {
-      const res = await fetch(`/api/products/${data.product.id}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userName: reviewName.trim() || 'Verified User',
-          rating: reviewRating,
-          comment: reviewComment.trim()
-        })
-      });
-      const json = await res.json();
-      if (res.ok) {
-        setData(prev => ({
-          ...prev,
-          product: {
-            ...prev.product,
-            rating: json.rating,
-            reviewCount: json.reviewCount
-          },
-          reviews: [json.review, ...(prev.reviews || [])]
-        }));
-        setReviewComment('');
-        setReviewName('');
-        setReviewRating(5);
-        setReviewSuccess(true);
-        setTimeout(() => setReviewSuccess(false), 4000);
-      }
-    } catch (err) {
-      console.error('Failed to submit review:', err);
-    } finally {
-      setSubmittingReview(false);
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      showToast('Link copied.', 'success');
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      showToast(url, 'info');
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: '80px 0', textAlign: 'center', color: '#64748B' }}>
-        <div style={{ display: 'inline-block', width: '32px', height: '32px', border: '3px solid #E2E8F0', borderTopColor: '#2563EB', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-        <p style={{ marginTop: '16px', fontSize: '14px' }}>Loading product details...</p>
-      </div>
-    );
-  }
-
-  if (!data || !data.product) {
-    return (
-      <div className="container" style={{ paddingTop: '80px', paddingBottom: '80px', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '8px' }}>Product Not Found</h2>
-        <p style={{ color: '#64748B', marginBottom: '24px' }}>The product you are looking for does not exist or has been unpublished.</p>
-        <Link to="/explore" className="btn btn-primary">Browse All Software</Link>
-      </div>
-    );
-  }
-
-  const { product, versions = [], reviews = [], publisher, related = [] } = data;
-  const isWebOnly = product.platform === 'Web' || (product.isWebApp && !product.apkUrl);
-
   return (
-    <div style={{ paddingBottom: '64px' }}>
-      {/* Breadcrumb Bar */}
-      <div style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', padding: '12px 0' }}>
-        <nav aria-label="Breadcrumb" className="container" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748B', minWidth: 0 }}>
-          <Link to="/" style={{ color: '#64748B' }}>Home</Link>
-          <ChevronRight size={14} />
-          <Link to={`/search?category=${encodeURIComponent(product.category)}`} style={{ color: '#64748B' }}>
-            {product.category}
+    <div className="pd">
+      <div className="container">
+        <nav aria-label="Breadcrumb" className="crumbs">
+          <Link to={isWeb ? '/web' : product.isGame ? '/games' : '/apps'}>
+            {isWeb ? 'Web apps' : product.isGame ? 'Games' : 'Android apps'}
           </Link>
-          <ChevronRight size={14} />
-          <span aria-current="page" style={{ color: '#0F172A', fontWeight: '600', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{product.name}</span>
+          <ChevronRight size={14} aria-hidden="true" />
+          <Link to={`/explore?category=${encodeURIComponent(product.category || '')}`}>{product.category}</Link>
         </nav>
+
+        <header className="pd-head">
+          <img
+            className="pd-icon"
+            src={product.icon}
+            alt=""
+            width="112"
+            height="112"
+            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
+          />
+          <div className="pd-id">
+            <h1 className="pd-name">{product.name}</h1>
+            <p className="pd-dev">
+              <Link to={`/publishers/${publisherSlug}`}>{product.developerName || publisher?.name || 'TobiyaStudio'}</Link>
+            </p>
+            {product.shortDescription && <p className="pd-short">{product.shortDescription}</p>}
+
+            <dl className="pd-facts">
+              {hasRating && (
+                <div>
+                  <dt>Rating</dt>
+                  <dd><Star size={14} fill="currentColor" aria-hidden="true" className="pd-star" /> {Number(product.rating).toFixed(1)} <span className="pd-fact-sub">({reviewLabel(product.reviewCount)})</span></dd>
+                </div>
+              )}
+              {downloads && (<div><dt>Downloads</dt><dd>{downloads}</dd></div>)}
+              <div><dt>Type</dt><dd>{isWeb ? 'Web app' : 'Android'}</dd></div>
+              {!isWeb && product.fileSize && (<div><dt>Size</dt><dd>{product.fileSize}</dd></div>)}
+              {product.version && (<div><dt>Version</dt><dd>{product.version}</dd></div>)}
+            </dl>
+          </div>
+
+          <div className="pd-cta">
+            <button type="button" className="btn btn-primary btn-lg pd-get" onClick={() => getApp(product)}>
+              {isWeb
+                ? (<>Open {product.name.length > 18 ? 'web app' : product.name} <ExternalLink size={17} aria-hidden="true" /></>)
+                : (<><Download size={18} aria-hidden="true" /> Download{product.fileSize && <span className="pd-get-size">{product.fileSize}</span>}</>)}
+            </button>
+            <div className="pd-cta-row">
+              <button
+                type="button"
+                className={`btn btn-outline pd-icon-btn${saved ? ' is-saved' : ''}`}
+                onClick={toggleSaved}
+                aria-pressed={saved}
+              >
+                <Heart size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /> {saved ? 'Saved' : 'Save'}
+              </button>
+              <button type="button" className="btn btn-outline pd-icon-btn" onClick={share}>
+                {copied ? <Check size={17} aria-hidden="true" /> : <Share2 size={17} aria-hidden="true" />} Share
+              </button>
+            </div>
+            {!isWeb && <p className="pd-cta-note">Free. Sign in with Google to download.</p>}
+          </div>
+        </header>
       </div>
 
-      {/* Main Product Header */}
-      <section className="pd-hero" style={{ borderBottom: '1px solid #E2E8F0', padding: 'clamp(24px, 4vw, 40px) 0' }}>
-        <div className="container">
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '24px 32px', flexWrap: 'wrap' }}>
-            <div className="pd-header-main">
-              <img
-                src={product.icon}
-                alt={`${product.name} icon`}
-                className="pd-icon"
-                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
-                style={{ borderRadius: '20px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)', objectFit: 'cover' }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <h1 style={{ fontSize: 'clamp(24px, 5.5vw, 32px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '6px', overflowWrap: 'anywhere' }}>
-                  {product.name}
-                </h1>
-                <p style={{ fontSize: '15px', color: '#475569', marginBottom: '12px', maxWidth: '640px' }}>
-                  {product.shortDescription}
-                </p>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px 14px', flexWrap: 'wrap' }}>
-                  <span className="rating-pill" style={{ fontSize: '13px' }}>
-                    <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                    {Number(product.rating || 0).toFixed(1)}
-                    <span style={{ fontWeight: 500, color: '#B45309' }}>
-                      ({product.reviewCount} reviews)
-                    </span>
-                  </span>
-
-                  <span className="badge badge-platform">{product.platform}</span>
-                  <span className="badge badge-gray">{product.category}</span>
-
-                  <div style={{ fontSize: '13px', color: '#64748B' }}>
-                    Developer:{' '}
-                    <Link to={`/publishers/${publisher ? publisher.slug : 'tobiyastudio'}`} style={{ color: '#2563EB', fontWeight: '600' }}>
-                      {product.developerName}
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Top Primary Actions */}
-            <div className="pd-actions">
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {product.isWebApp && product.webUrl ? (
-                  <a
-                    href={product.webUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-primary btn-lg"
-                    id="product-open-webapp-btn"
-                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                  >
-                    <Globe size={18} /> Open Web App <ExternalLink size={15} />
-                  </a>
-                ) : (
-                  <button
-                    onClick={handleOpenDownload}
-                    className="btn btn-primary btn-lg"
-                    id="product-download-apk-btn"
-                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                  >
-                    <Download size={18} /> Download APK
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleToggleWishlist}
-                  title={isSaved ? 'Remove from Saved' : 'Save to Library'}
-                  aria-label={isSaved ? 'Remove from saved apps' : 'Save to library'}
-                  aria-pressed={isSaved}
-                  className="btn btn-secondary btn-lg"
-                  id="product-save-btn"
-                  style={{ padding: '0 14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Heart size={18} fill={isSaved ? '#EF4444' : 'none'} color={isSaved ? '#EF4444' : '#64748B'} />
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#64748B', padding: '0 4px' }}>
-                <span>Downloads: <strong style={{ color: '#0F172A' }}>{product.downloadCount || 0}</strong></span>
-                <span>Size: <strong style={{ color: '#0F172A' }}>{product.fileSize || '25 MB'}</strong></span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Tabs Navigation */}
-      <div className="pd-tabs-bar">
-        <div className="container">
-          <nav className="tabs-nav" aria-label="Product sections" style={{ marginBottom: 0 }}>
-            {['overview', 'screenshots', 'features', 'what-is-new', 'information', 'reviews'].map(tab => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => handleTabClick(tab)}
-                aria-current={activeTab === tab ? 'true' : undefined}
-                className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
-                id={`tab-${tab}`}
-              >
-                {{ overview: 'Overview', screenshots: 'Screenshots', features: 'Features', 'what-is-new': "What's New", information: 'Information', reviews: 'Reviews' }[tab]}
-              </button>
+      {sections.length > 2 && (
+        <div className="pd-jump">
+          <nav className="container pd-jump-row" aria-label="On this page">
+            {sections.map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="pd-jump-link">{label}</a>
             ))}
           </nav>
         </div>
-      </div>
+      )}
 
-      {/* Main Content Area: Two Column Layout */}
-      <div className="container" style={{ paddingTop: 'clamp(24px, 4vw, 36px)', paddingBottom: '36px' }}>
-        <div className="r-grid r-collapse-lg" style={{ '--cols': '1.8fr 1fr', gap: '40px', alignItems: 'flex-start' }}>
-          {/* LEFT COLUMN: Main Editorial Content */}
-          <div>
-            {/* Screenshots Gallery */}
-            <div id="pd-screenshots" className="pd-anchor" style={{ marginBottom: '40px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '16px', color: '#0F172A' }}>
-                Screenshots
-              </h2>
-              <div style={{
-                display: 'flex',
-                gap: '16px',
-                overflowX: 'auto',
-                paddingBottom: '12px',
-                scrollbarWidth: 'thin'
-              }}>
-                {product.screenshots && product.screenshots.map((screen, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="pd-shot-btn"
-                    onClick={() => setSelectedScreenshot(screen)}
-                    aria-label={`Enlarge screenshot ${idx + 1}`}
-                  >
+      <div className="container pd-body">
+        <div className="pd-main">
+          {screenshots.length > 0 && (
+            <section id="pd-shots" className="pd-section" aria-label="Screenshots">
+              <div className="pd-shots">
+                {screenshots.map((src, i) => (
+                  <button key={src + i} type="button" className="pd-shot" onClick={() => setShot(src)} aria-label={`Enlarge screenshot ${i + 1} of ${screenshots.length}`}>
                     <img
-                      src={screen}
-                      alt={`${product.name} preview ${idx + 1}`}
-                      loading="lazy"
+                      src={src}
+                      alt=""
+                      loading={i < 2 ? 'eager' : 'lazy'}
+                      decoding="async"
                       onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
-                      className="pd-shot"
-                      style={{ width: 'auto', maxWidth: 'none', objectFit: 'cover' }}
                     />
                   </button>
                 ))}
               </div>
-            </div>
+            </section>
+          )}
 
-            {/* About This App */}
-            <div id="pd-about" className="pd-anchor" style={{ marginBottom: '36px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '12px', color: '#0F172A' }}>
-                About this {product.isWebApp ? 'web application' : product.isGame ? 'game' : 'app'}
-              </h2>
-              <p style={{ fontSize: '15px', color: '#334155', lineHeight: '1.7', whiteSpace: 'pre-line' }}>
-                {product.description}
-              </p>
-            </div>
-
-            {/* Features Checklist */}
-            <div id="pd-features" className="pd-anchor" style={{ marginBottom: '36px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '14px', color: '#0F172A' }}>
-                Features
-              </h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {product.features && product.features.map((f, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '14.5px', color: '#334155' }}>
-                    <CheckCircle2 size={18} color="#16A34A" style={{ flexShrink: 0, marginTop: '2px' }} />
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* What's New */}
-            <div id="pd-whatsnew" className="pd-anchor" style={{ marginBottom: '36px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0, color: '#0F172A' }}>
-                  What's New
-                </h2>
-              </div>
-              <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '18px', marginBottom: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>
-                    Version {product.version} (Latest Build)
-                  </span>
-                  <span style={{ fontSize: '12.5px', color: '#64748B' }}>
-                    {product.updatedDate}
-                  </span>
-                </div>
-                <p style={{ fontSize: '13.5px', color: '#475569', lineHeight: '1.5', margin: 0 }}>
-                  {product.releaseNotes || (versions.length > 0 && versions[0].releaseNotes) || 'Performance optimizations, enhanced responsiveness, and security updates.'}
-                </p>
-              </div>
-
-              {/* Version History List */}
-              {versions.length > 1 && (
-                <div style={{ marginTop: '16px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#475569', marginBottom: '10px' }}>
-                    Previous Releases History ({versions.length} versions)
-                  </h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {versions.map(v => (
-                      <div
-                        key={v.id || v.version}
-                        style={{
-                          backgroundColor: v.isLatest ? '#EFF6FF' : '#FFFFFF',
-                          border: `1px solid ${v.isLatest ? '#BFDBFE' : '#E2E8F0'}`,
-                          borderRadius: '10px',
-                          padding: '12px 16px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: '10px'
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px', marginBottom: '2px' }}>
-                            <strong style={{ fontSize: '13.5px', color: '#0F172A' }}>Version {v.version}</strong>
-                            {v.isLatest && <span className="badge badge-accent" style={{ fontSize: '10px' }}>Latest</span>}
-                            <span style={{ fontSize: '12px', color: '#64748B' }}>· {v.releaseDate} · {v.fileSize}</span>
-                          </div>
-                          <div style={{ fontSize: '12.5px', color: '#475569' }}>
-                            {v.releaseNotes || 'Maintenance updates and bug fixes.'}
-                          </div>
-                        </div>
-
-                        {isWebOnly ? (
-                          <a
-                            href={product.webUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn-outline btn-sm"
-                            style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <ExternalLink size={13} /> Launch
-                          </a>
-                        ) : isAuthenticated ? (
-                          <button
-                            type="button"
-                            onClick={() => setShowDownloadModal(true)}
-                            className="btn btn-outline btn-sm"
-                            style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <Download size={13} /> APK
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => requireAuth(() => setShowDownloadModal(true), {
-                              tab: 'register',
-                              prompt: `Create an account or sign in to download ${product.name} (v${v.version}).`
-                            })}
-                            className="btn btn-outline btn-sm"
-                            style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          >
-                            <Lock size={12} /> APK
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Data Safety Section (Google Play Console Style) */}
-            <div style={{ marginBottom: '36px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: '800', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ShieldCheck size={20} color="#2563EB" /> Data Safety
-                </h2>
-              </div>
-              <div style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #E2E8F0',
-                borderRadius: '16px',
-                padding: '22px',
-                boxShadow: 'var(--shadow-xs)'
-              }}>
-                <p style={{ fontSize: '13px', color: '#64748B', lineHeight: '1.6', marginBottom: '18px' }}>
-                  Safety starts with understanding how developers collect and share your data. Data privacy and security practices may vary based on your use, region, and age.
-                </p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Lock size={16} color="#2563EB" />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>Data is encrypted in transit</div>
-                      <div style={{ fontSize: '12.5px', color: '#64748B' }}>Your data is transferred over a secure, encrypted HTTPS/TLS connection</div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                    <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <CheckCircle2 size={16} color="#16A34A" />
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>You can request that data be deleted</div>
-                      <div style={{ fontSize: '12.5px', color: '#64748B' }}>The developer provides an accessible way for users to request data deletion</div>
-                    </div>
-                  </div>
-
-                  {product.dataSafety && product.dataSafety.collectedTypes && product.dataSafety.collectedTypes.length > 0 && (
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                      <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Layers size={16} color="#475569" />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A' }}>Data collected or processed</div>
-                        <div style={{ fontSize: '12.5px', color: '#64748B' }}>{product.dataSafety.collectedTypes.join(' · ')}</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Developer Card */}
-            <div style={{ marginBottom: '40px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '14px', color: '#0F172A' }}>
-                Developer
-              </h2>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '16px',
-                padding: '20px',
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #E2E8F0',
-                borderRadius: '16px',
-                boxShadow: 'var(--shadow-xs)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 240px' }}>
-                  <img
-                    src={publisher ? publisher.avatar : '/assets/publishers/tobiyastudio.svg'}
-                    alt=""
-                    style={{ width: '48px', height: '48px', borderRadius: '12px', flexShrink: 0 }}
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-                      <span style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A' }}>
-                        {publisher ? publisher.name : product.developerName}
-                      </span>
-                      <span className="badge badge-accent" style={{ fontSize: '11px' }}>
-                        Verified
-                      </span>
-                    </div>
-                    <p style={{ fontSize: '13px', color: '#64748B' }}>
-                      {publisher ? publisher.tagline : 'Building useful digital products.'}
-                    </p>
-                  </div>
-                </div>
-
-                <Link
-                  to={`/publishers/${publisher ? publisher.slug : 'tobiyastudio'}`}
-                  className="btn btn-outline btn-sm"
-                >
-                  View Publisher Profile →
-                </Link>
-              </div>
-            </div>
-
-            {/* Security & Permissions Audit Badge */}
-            <SecurityBadge product={product} />
-
-            {/* Interactive User Ratings & Reviews Section */}
-            <div id="reviews-section" className="pd-anchor">
-              <ReviewSection
-                product={product}
-                onRatingUpdated={(newRating, newCount) => {
-                  setData(prev => prev ? ({
-                    ...prev,
-                    product: { ...prev.product, rating: newRating, reviewCount: newCount }
-                  }) : prev);
-                }}
-              />
-            </div>
-
-            {/* Related Products */}
-            {related.length > 0 && (
-              <div>
-                <h2 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '16px', color: '#0F172A' }}>
-                  Related Products
-                </h2>
-                <div className="grid-2">
-                  {related.map(relProduct => (
-                    <ProductCard key={relProduct.id} product={relProduct} />
-                  ))}
-                </div>
-              </div>
+          <section id="pd-about" className="pd-section">
+            <h2 className="pd-h2">About this {kind}</h2>
+            <p className="pd-prose">{product.description || product.shortDescription}</p>
+            {features.length > 0 && (
+              <ul className="pd-features">
+                {features.map((f, i) => <li key={i}>{f}</li>)}
+              </ul>
             )}
-          </div>
+          </section>
 
-          {/* RIGHT COLUMN: Sidebar (Download, Versions, Info) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            {/* Download for Android / Launch Box */}
-            <div style={{
-              backgroundColor: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderRadius: '18px',
-              padding: '24px',
-              boxShadow: 'var(--shadow-sm)'
-            }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', marginBottom: '14px' }}>
-                {product.isWebApp ? 'Web Access' : 'Download for Android'}
-              </h3>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                <img src={product.icon} alt="" style={{ width: '40px', height: '40px', borderRadius: '10px' }} />
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: '700', color: '#0F172A' }}>
-                    Version {product.version}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>
-                    {product.fileSize} · Updated {product.updatedDate}
-                  </div>
-                </div>
-              </div>
-
-              {product.isWebApp && product.webUrl ? (
-                <a
-                  href={product.webUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-primary btn-block btn-lg"
-                  style={{ marginBottom: '14px' }}
-                >
-                  <Globe size={18} /> Open Web App →
-                </a>
-              ) : (
-                <button
-                  onClick={handleOpenDownload}
-                  className="btn btn-primary btn-block btn-lg"
-                  id="sidebar-download-apk-btn"
-                  style={{ marginBottom: '14px' }}
-                >
-                  <Download size={18} /> Download APK
-                </button>
+          {whatsNew && (
+            <section id="pd-new" className="pd-section">
+              <h2 className="pd-h2">What's new</h2>
+              {latest && (
+                <p className="pd-version-line">
+                  Version {latest.version}{latest.releaseDate ? `, ${latest.releaseDate}` : ''}
+                </p>
               )}
+              <p className="pd-prose">{whatsNew}</p>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px', color: '#475569' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <ShieldCheck size={16} color="#16A34A" /> {isWebOnly ? 'Verified cloud web application' : 'Free & verified direct download'}
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <CheckCircle2 size={16} color="#2563EB" /> {isWebOnly ? 'Instant browser access on any device' : 'Free account download access'}
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {isWebOnly ? (
-                    <><Globe size={16} color="#475569" /> Progressive Web App (PWA) ready</>
-                  ) : (
-                    <><Smartphone size={16} color="#475569" /> Works completely offline</>
-                  )}
-                </span>
-              </div>
-
-              {/* Version History List */}
-              {versions.length > 0 && (
-                <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #E2E8F0' }}>
-                  <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A', marginBottom: '10px' }}>
-                    Version History
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {versions.map(v => (
-                      <div
-                        key={v.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          fontSize: '12.5px',
-                          padding: '6px 0',
-                          borderBottom: '1px solid #F1F5F9'
-                        }}
-                      >
-                        <div>
-                          <strong style={{ color: '#0F172A' }}>{v.version}</strong>
-                          {v.isLatest && (
-                            <span className="badge badge-accent" style={{ marginLeft: '6px', fontSize: '10px' }}>Latest</span>
-                          )}
-                          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{v.releaseDate}</div>
-                        </div>
-                        {isWebOnly ? (
-                          <a
-                            href={product.webUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ color: '#2563EB', fontWeight: '600', fontSize: '12px', textDecoration: 'none' }}
-                          >
-                            Launch ↗
-                          </a>
-                        ) : (
-                          <button
-                            onClick={handleOpenDownload}
-                            style={{ color: '#2563EB', fontWeight: '600', fontSize: '12px', background: 'none', border: 'none', cursor: 'pointer' }}
-                          >
-                            Get APK
-                          </button>
-                        )}
-                      </div>
+              {history.length > 1 && (
+                <details className="pd-history">
+                  <summary>Earlier versions ({history.length - 1})</summary>
+                  <ol>
+                    {history.slice(1).map(v => (
+                      <li key={v.id || v.version}>
+                        <p className="pd-history-head">
+                          <strong>{v.version}</strong>
+                          {v.releaseDate && <span>{v.releaseDate}</span>}
+                        </p>
+                        {v.releaseNotes && <p className="pd-history-notes">{v.releaseNotes}</p>}
+                      </li>
                     ))}
-                  </div>
-                </div>
+                  </ol>
+                </details>
               )}
-            </div>
+            </section>
+          )}
 
-            {/* Direct Mobile Phone QR Code Scanner Card (Only for products with installable Android APK) */}
-            {!isWebOnly && <QRCodeWidget product={product} />}
+          {(collected.length > 0 || safety?.encryptedInTransit || safety?.deletionRequested) && (
+            <section className="pd-section">
+              <h2 className="pd-h2">Data and privacy</h2>
+              <p className="pd-muted">What the developer says about this {kind}:</p>
+              <ul className="pd-safety">
+                {collected.length > 0 && <li><strong>Data it may use:</strong> {collected.join(', ')}</li>}
+                {safety?.encryptedInTransit && <li>Data is sent over an encrypted connection.</li>}
+                {safety?.deletionRequested && <li>You can ask the developer to delete your data.</li>}
+              </ul>
+            </section>
+          )}
 
-            {/* Information Card */}
-            <div id="pd-info" className="pd-anchor" style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #E2E8F0',
-              borderRadius: '18px',
-              padding: '24px',
-              boxShadow: 'var(--shadow-xs)'
-            }}>
-              <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', marginBottom: '14px' }}>
-                Product Information
-              </h3>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Version</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.version}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Updated</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.updatedDate}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Platform</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.platform}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Category</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.category}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Package ID</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#0F172A', textAlign: 'right', overflowWrap: 'anywhere', minWidth: 0 }}>{product.packageId}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Requirements</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.minRequirement}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                  <span style={{ color: '#64748B' }}>Content Rating</span>
-                  <span style={{ fontWeight: '600', color: '#0F172A' }}>{product.contentRating}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#64748B' }}>Privacy</span>
-                  <a href={product.privacyPolicyUrl} target="_blank" rel="noreferrer" style={{ color: '#2563EB', fontWeight: '600' }}>
-                    Policy Link →
-                  </a>
-                </div>
-              </div>
-            </div>
+          <div id="pd-reviews" className="pd-section">
+            <ReviewSection
+              product={product}
+              initialReviews={data.reviews}
+              onRatingUpdated={(rating, reviewCount) => {
+                setData(prev => (prev ? { ...prev, product: { ...prev.product, rating, reviewCount } } : prev));
+              }}
+            />
           </div>
         </div>
+
+        <aside className="pd-side">
+          <section id="pd-info" className="pd-panel">
+            <h2 className="pd-h3">Details</h2>
+            <dl className="pd-info">
+              {product.version && (<div><dt>Version</dt><dd>{product.version}</dd></div>)}
+              {product.updatedDate && (<div><dt>Updated</dt><dd>{product.updatedDate}</dd></div>)}
+              {product.minRequirement && (<div><dt>{isWeb ? 'Works on' : 'Requires'}</dt><dd>{product.minRequirement}</dd></div>)}
+              {product.category && (<div><dt>Category</dt><dd>{product.category}</dd></div>)}
+              {product.contentRating && (<div><dt>Content rating</dt><dd>{product.contentRating}</dd></div>)}
+              {!isWeb && product.packageId && (<div><dt>Package</dt><dd className="pd-mono">{product.packageId}</dd></div>)}
+              {product.privacyPolicyUrl && (
+                <div><dt>Privacy</dt><dd><a href={product.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">Privacy policy</a></dd></div>
+              )}
+            </dl>
+          </section>
+
+          {!isWeb && <QRCodeWidget product={product} />}
+
+          <section className="pd-panel pd-dev-card">
+            <img src={publisher?.avatar || '/assets/publishers/tobiyastudio.svg'} alt="" width="44" height="44" />
+            <div>
+              <h2 className="pd-h3">{publisher?.name || product.developerName}</h2>
+              {publisher?.tagline && <p className="pd-muted">{publisher.tagline}</p>}
+              <Link to={`/publishers/${publisherSlug}`} className="text-link">All apps by this developer</Link>
+            </div>
+          </section>
+        </aside>
       </div>
 
-      {/* Screenshot Lightbox Modal */}
-      {selectedScreenshot && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Screenshot preview"
-          onClick={() => setSelectedScreenshot(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.85)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2000,
-            padding: '24px'
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setSelectedScreenshot(null)}
-            aria-label="Close preview"
-            autoFocus
-            style={{
-              position: 'absolute',
-              top: 'max(16px, env(safe-area-inset-top))',
-              right: '16px',
-              width: '44px',
-              height: '44px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(255, 255, 255, 0.15)',
-              color: '#FFFFFF',
-              fontSize: '24px',
-              lineHeight: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            ×
-          </button>
-          <img
-            src={selectedScreenshot}
-            alt="Screenshot preview"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxHeight: '88vh', maxWidth: '90vw', borderRadius: 'clamp(12px, 3vw, 24px)', boxShadow: 'var(--shadow-xl)' }}
-          />
-        </div>
+      {related.length > 0 && (
+        <section className="container section" aria-labelledby="related-title">
+          <div className="section-head">
+            <h2 id="related-title" className="section-title">More like this</h2>
+          </div>
+          <div className="card-grid">
+            {related.map(p => <ProductCard key={p.id} product={p} />)}
+          </div>
+        </section>
       )}
 
-      {/* Download Modal */}
-      {showDownloadModal && (
-        <DownloadModal
-          product={product}
-          versions={versions}
-          onClose={() => setShowDownloadModal(false)}
-        />
+      {shot && (
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" onClick={() => setShot(null)}>
+          <button type="button" className="lightbox-close" onClick={() => setShot(null)} aria-label="Close" autoFocus>
+            <X size={22} aria-hidden="true" />
+          </button>
+          <img src={shot} alt={`${product.name} screenshot`} onClick={(e) => e.stopPropagation()} />
+        </div>
       )}
     </div>
   );

@@ -17,12 +17,13 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { compressImage } from '../utils/imageCompressor';
+import { adminFetch } from '../utils/adminApi';
 
 const linkButtonStyle = {
   background: 'none',
   border: 'none',
   padding: '0 2px',
-  color: '#2563EB',
+  color: '#0E7A55',
   fontSize: '12.5px',
   fontWeight: 700,
   cursor: 'pointer',
@@ -67,7 +68,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
   // Fetch all existing applications
   useEffect(() => {
-    fetch('/api/products?allStatus=true&limit=100')
+    adminFetch('/api/products?allStatus=true&limit=100')
       .then(res => res.json())
       .then(data => {
         const list = data.products || [];
@@ -152,7 +153,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
     body.append('file', file);
 
     try {
-      const res = await fetch('/api/upload', { method: 'POST', body });
+      const res = await adminFetch('/api/upload', { method: 'POST', body });
       if (!res.ok) throw new Error('Failed to upload APK package');
       const data = await res.json();
 
@@ -249,6 +250,11 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
       setError('Please enter an app name.');
       return;
     }
+    const currentCode = Number(selectedApp.versionCode) || 1;
+    if (!(Number(updateForm.versionCode) > currentCode)) {
+      setError(`Version code must be higher than ${currentCode}, the current build.`);
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -269,7 +275,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
         screenshots: updateForm.screenshots.length > 0 ? updateForm.screenshots : selectedApp.screenshots
       };
 
-      const res = await fetch(`/api/products/${selectedApp.id}/releases`, {
+      const res = await adminFetch(`/api/products/${selectedApp.id}/releases`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -322,13 +328,13 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
         <div className="console-card">
           <div className="console-card-header">
             <div className="console-card-title">
-              <RefreshCw size={18} color="#2563EB" /> Select Application to Update
+              <RefreshCw size={18} color="#0E7A55" /> Select Application to Update
             </div>
-            <span style={{ fontSize: '12px', color: '#64748B' }}>Choose an existing application to roll out a new version</span>
+            <span style={{ fontSize: '12px', color: '#5B6B62' }}>Choose an existing application to roll out a new version</span>
           </div>
 
           <div style={{ position: 'relative', marginBottom: '20px' }}>
-            <Search size={16} color="#94A3B8" style={{ position: 'absolute', left: '14px', top: '14px' }} />
+            <Search size={16} color="#8A988F" style={{ position: 'absolute', left: '14px', top: '14px' }} />
             <input
               type="text"
               placeholder="Search by app name or category..."
@@ -340,11 +346,11 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
           </div>
 
           {loadingApps ? (
-            <div style={{ padding: '40px 0', textAlign: 'center', color: '#64748B' }}>
+            <div style={{ padding: '40px 0', textAlign: 'center', color: '#5B6B62' }}>
               Loading applications catalog...
             </div>
           ) : filteredApps.length === 0 ? (
-            <div style={{ padding: '40px 20px', textAlign: 'center', backgroundColor: '#F8FAFC', borderRadius: '12px', color: '#64748B' }}>
+            <div style={{ padding: '40px 20px', textAlign: 'center', backgroundColor: '#F5F7F4', borderRadius: '12px', color: '#5B6B62' }}>
               No applications found matching "{searchQuery}".
             </div>
           ) : (
@@ -355,7 +361,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                   onClick={() => handleSelectApp(app)}
                   style={{
                     backgroundColor: '#FFFFFF',
-                    border: '1px solid #E2E8F0',
+                    border: '1px solid #E1E7E2',
                     borderRadius: '14px',
                     padding: '16px',
                     display: 'flex',
@@ -366,21 +372,21 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     boxShadow: 'var(--shadow-xs)'
                   }}
                   className="app-select-card"
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563EB'; e.currentTarget.style.backgroundColor = '#F8FAFC'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#0E7A55'; e.currentTarget.style.backgroundColor = '#F5F7F4'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#E1E7E2'; e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
                     <img
                       src={app.icon}
                       alt=""
-                      style={{ width: '48px', height: '48px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #E2E8F0', flexShrink: 0 }}
+                      style={{ width: '48px', height: '48px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #E1E7E2', flexShrink: 0 }}
                       onError={(e) => { e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
                     />
                     <div style={{ minWidth: 0 }}>
-                      <h4 style={{ fontSize: '15px', fontWeight: '700', color: '#0F172A', margin: '0 0 2px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <h4 style={{ fontSize: '15px', fontWeight: '700', color: '#16231C', margin: '0 0 2px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {app.name}
                       </h4>
-                      <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <div style={{ fontSize: '12px', color: '#5B6B62', display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <span>v{app.version}</span>
                         <span>·</span>
                         <span>{app.fileSize}</span>
@@ -406,7 +412,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
           {/* Selected App Profile Banner */}
           <div style={{
             backgroundColor: '#FFFFFF',
-            border: '1px solid #BFDBFE',
+            border: '1px solid #BCDDCB',
             borderRadius: '16px',
             padding: '20px 24px',
             marginBottom: '24px',
@@ -421,18 +427,18 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
               <img
                 src={selectedApp.icon}
                 alt=""
-                style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', border: '1px solid #E2E8F0' }}
+                style={{ width: '56px', height: '56px', borderRadius: '14px', objectFit: 'cover', border: '1px solid #E1E7E2' }}
                 onError={(e) => { e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
               />
               <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#2563EB', fontWeight: '700', marginBottom: '2px' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#0E7A55', fontWeight: '700', marginBottom: '2px' }}>
                   <RefreshCw size={14} /> Updating Production Release
                 </div>
-                <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0F172A', margin: '0 0 4px 0' }}>
+                <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#16231C', margin: '0 0 4px 0' }}>
                   {selectedApp.name}
                 </h2>
-                <div style={{ fontSize: '12.5px', color: '#64748B', display: 'flex', gap: '12px' }}>
-                  <span>Current Version: <strong style={{ color: '#0F172A' }}>v{selectedApp.version}</strong></span>
+                <div style={{ fontSize: '12.5px', color: '#5B6B62', display: 'flex', gap: '12px' }}>
+                  <span>Current Version: <strong style={{ color: '#16231C' }}>v{selectedApp.version}</strong></span>
                   <span>Active Size: <strong>{selectedApp.fileSize}</strong></span>
                   <span>Category: <strong>{selectedApp.category}</strong></span>
                 </div>
@@ -458,14 +464,14 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
           <div className="console-card">
             <div className="console-card-header">
               <div className="console-card-title">
-                <Upload size={18} color="#2563EB" /> 1. Upload New App Version Package (.apk / .aab) *
+                <Upload size={18} color="#0E7A55" /> 1. Upload New App Version Package (.apk / .aab) *
               </div>
               <span className={`badge ${uploadedApkName ? 'badge-accent' : 'badge-platform'}`} style={{ fontSize: '11px' }}>
                 {uploadedApkName ? '✓ Package Verified' : 'New Build Required'}
               </span>
             </div>
 
-            <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '16px' }}>
+            <p style={{ fontSize: '13.5px', color: '#5B6B62', marginBottom: '16px' }}>
               Upload the compiled new version of your application (<strong>.apk</strong> or <strong>.aab</strong>). TobiyaStudio will automatically inspect the new binary, measure the exact file size, and deploy it for user downloads.
             </p>
 
@@ -499,7 +505,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                       New Version Package Uploaded & Verified!
                     </div>
                     <div style={{ fontSize: '12.5px', color: '#374151' }}>
-                      Binary: <strong style={{ color: '#0F172A' }}>{uploadedApkName}</strong> · Exact Measured Size: <strong style={{ color: '#2563EB' }}>{updateForm.fileSize}</strong>
+                      Binary: <strong style={{ color: '#16231C' }}>{uploadedApkName}</strong> · Exact Measured Size: <strong style={{ color: '#0E7A55' }}>{updateForm.fileSize}</strong>
                     </div>
                   </div>
                 </div>
@@ -532,18 +538,18 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                   width: '46px',
                   height: '46px',
                   borderRadius: '50%',
-                  backgroundColor: '#EFF6FF',
+                  backgroundColor: '#E7F3EC',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginBottom: '10px'
                 }}>
-                  <Upload size={22} color="#2563EB" />
+                  <Upload size={22} color="#0E7A55" />
                 </div>
-                <div style={{ fontSize: '15px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                <div style={{ fontSize: '15px', fontWeight: '700', color: '#16231C', marginBottom: '4px' }}>
                   {uploadingApk ? 'Measuring & Uploading New Package...' : 'Drop your new version APK file here'}
                 </div>
-                <div style={{ fontSize: '12.5px', color: '#64748B', marginBottom: '10px' }}>
+                <div style={{ fontSize: '12.5px', color: '#5B6B62', marginBottom: '10px' }}>
                   or click below to browse the new release binary from your computer
                 </div>
                 <button
@@ -559,8 +565,8 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
             {/* Current Package Details */}
             <div style={{
-              backgroundColor: '#F8FAFC',
-              border: '1px solid #E2E8F0',
+              backgroundColor: '#F5F7F4',
+              border: '1px solid #E1E7E2',
               borderRadius: '10px',
               padding: '12px 16px',
               display: 'flex',
@@ -570,7 +576,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <CheckCircle2 size={16} color="#16A34A" />
-                <span>Target Release Package Size: <strong style={{ color: '#2563EB' }}>{updateForm.fileSize}</strong></span>
+                <span>Target Release Package Size: <strong style={{ color: '#0E7A55' }}>{updateForm.fileSize}</strong></span>
               </div>
               <span className="badge badge-accent" style={{ fontSize: '11px' }}>
                 {uploadedApkName ? 'New Build Attached' : 'Using Active Package'}
@@ -582,9 +588,9 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
           <div className="console-card">
             <div className="console-card-header">
               <div className="console-card-title">
-                <FileCode size={18} color="#2563EB" /> 2. Version & Release Configuration
+                <FileCode size={18} color="#0E7A55" /> 2. Version & Release Configuration
               </div>
-              <span style={{ fontSize: '12px', color: '#64748B' }}>Google Play Console semantic versioning</span>
+              <span style={{ fontSize: '12px', color: '#5B6B62' }}>Google Play Console semantic versioning</span>
             </div>
 
             <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '18px' }}>
@@ -597,7 +603,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                   placeholder="e.g. 1.3.0"
                   className="input-control"
                 />
-                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+                <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                   Previous version: v{selectedApp.version}
                 </div>
               </div>
@@ -611,7 +617,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                   placeholder="e.g. 2"
                   className="input-control"
                 />
-                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+                <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                   Must be greater than previous build code ({selectedApp.versionCode || 1})
                 </div>
               </div>
@@ -627,7 +633,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                 placeholder="e.g. https://github.com/dagdagim/Publish/releases/download/.../app.apk"
                 className="input-control"
               />
-              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+              <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                 For Vercel hosting: Host APKs &gt; 4.5 MB on <strong>GitHub Releases</strong> (free up to 2 GB) or Google Drive, then paste the direct download URL here.
               </div>
             </div>
@@ -643,7 +649,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                 className="input-control"
                 style={{ resize: 'vertical' }}
               />
-              <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+              <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                 Displayed to users under "What's New" on your app's store listing page.
               </div>
             </div>
@@ -653,14 +659,14 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
           <div className="console-card">
             <div className="console-card-header">
               <div className="console-card-title">
-                <ImageIcon size={18} color="#2563EB" /> 3. App Name, Icon & Banner
+                <ImageIcon size={18} color="#0E7A55" /> 3. App Name, Icon & Banner
               </div>
               <span className={`badge ${identityChangeCount ? 'badge-accent' : 'badge-platform'}`} style={{ fontSize: '11px' }}>
                 {identityChangeCount ? `${identityChangeCount} change${identityChangeCount > 1 ? 's' : ''}` : 'No changes'}
               </span>
             </div>
 
-            <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '18px' }}>
+            <p style={{ fontSize: '13.5px', color: '#5B6B62', marginBottom: '18px' }}>
               Rename the app or replace its icon and banner. Changes go live with this version.
             </p>
 
@@ -677,12 +683,12 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                 className="input-control"
                 aria-invalid={!updateForm.name.trim()}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                 <span>
                   {!updateForm.name.trim()
                     ? <span style={{ color: '#DC2626', fontWeight: 600 }}>The app name can't be empty.</span>
                     : nameChanged
-                      ? <>Was: <strong style={{ color: '#0F172A' }}>{selectedApp.name}</strong> · <button type="button" onClick={() => setUpdateForm(prev => ({ ...prev, name: selectedApp.name || '' }))} style={linkButtonStyle}>Undo</button></>
+                      ? <>Was: <strong style={{ color: '#16231C' }}>{selectedApp.name}</strong> · <button type="button" onClick={() => setUpdateForm(prev => ({ ...prev, name: selectedApp.name || '' }))} style={linkButtonStyle}>Undo</button></>
                       : 'The app keeps its current link when renamed.'}
                 </span>
                 <span>{updateForm.name.length}/60</span>
@@ -718,8 +724,8 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     width: '112px',
                     height: '112px',
                     borderRadius: '24px',
-                    border: iconChanged ? '2px solid #2563EB' : '1px solid #CBD5E1',
-                    backgroundColor: '#F8FAFC',
+                    border: iconChanged ? '2px solid #0E7A55' : '1px solid #C8D2CB',
+                    backgroundColor: '#F5F7F4',
                     padding: 0,
                     overflow: 'hidden',
                     cursor: 'pointer',
@@ -730,7 +736,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                   }}
                 >
                   {uploadingIcon ? (
-                    <RefreshCw size={22} color="#2563EB" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
+                    <RefreshCw size={22} color="#0E7A55" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
                   ) : updateForm.icon ? (
                     <img
                       src={updateForm.icon}
@@ -739,7 +745,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                       onError={(e) => { e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
                     />
                   ) : (
-                    <ImageIcon size={26} color="#94A3B8" />
+                    <ImageIcon size={26} color="#8A988F" />
                   )}
                 </button>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
@@ -752,7 +758,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     </button>
                   )}
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '6px' }}>
+                <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '6px' }}>
                   Square image, 512 × 512 recommended.
                 </div>
               </div>
@@ -770,8 +776,8 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     width: '100%',
                     aspectRatio: '1024 / 500',
                     borderRadius: '14px',
-                    border: bannerChanged ? '2px solid #2563EB' : (updateForm.coverImage ? '1px solid #CBD5E1' : '2px dashed #CBD5E1'),
-                    backgroundColor: '#F8FAFC',
+                    border: bannerChanged ? '2px solid #0E7A55' : (updateForm.coverImage ? '1px solid #C8D2CB' : '2px dashed #C8D2CB'),
+                    backgroundColor: '#F5F7F4',
                     padding: 0,
                     overflow: 'hidden',
                     cursor: 'pointer',
@@ -780,18 +786,18 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    color: '#64748B',
+                    color: '#5B6B62',
                     fontSize: '13px',
                     fontWeight: 600
                   }}
                 >
                   {uploadingBanner ? (
-                    <RefreshCw size={22} color="#2563EB" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
+                    <RefreshCw size={22} color="#0E7A55" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
                   ) : updateForm.coverImage ? (
                     <img src={updateForm.coverImage} alt="Banner preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
                     <>
-                      <ImageIcon size={26} color="#94A3B8" />
+                      <ImageIcon size={26} color="#8A988F" />
                       <span>No banner yet. Click or drop an image</span>
                     </>
                   )}
@@ -806,7 +812,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
                     </button>
                   )}
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '6px' }}>
+                <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '6px' }}>
                   Wide image, 1024 × 500 recommended. Shown at the top of the app's page.
                 </div>
               </div>
@@ -820,19 +826,19 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
               onClick={() => setShowMetadataEdit(!showMetadataEdit)}
             >
               <div className="console-card-title">
-                <Sparkles size={18} color="#2563EB" /> 4. Description, Category & Screenshots (Optional)
+                <Sparkles size={18} color="#0E7A55" /> 4. Description, Category & Screenshots (Optional)
               </div>
               <button
                 type="button"
                 aria-expanded={showMetadataEdit}
-                style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: '600' }}
+                style={{ background: 'none', border: 'none', color: '#5B6B62', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: '600' }}
               >
                 {showMetadataEdit ? 'Collapse' : 'Expand & Edit'} {showMetadataEdit ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </button>
             </div>
 
             {showMetadataEdit && (
-              <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}>
+              <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid #E1E7E2' }}>
                 <div style={{ marginBottom: '16px' }}>
                   <div>
                     <label className="input-label">Category</label>
@@ -883,7 +889,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
                   <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '10px', marginBottom: '10px' }}>
                     {updateForm.screenshots.map((s, idx) => (
-                      <div key={idx} style={{ width: '80px', height: '140px', position: 'relative', borderRadius: '8px', overflow: 'hidden', border: '1px solid #CBD5E1', flexShrink: 0 }}>
+                      <div key={idx} style={{ width: '80px', height: '140px', position: 'relative', borderRadius: '8px', overflow: 'hidden', border: '1px solid #C8D2CB', flexShrink: 0 }}>
                         <img src={s} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         <button
                           type="button"
@@ -897,10 +903,10 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
                     <div
                       onClick={() => screenshotInputRef.current?.click()}
-                      style={{ width: '80px', height: '140px', border: '2px dashed #CBD5E1', borderRadius: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backgroundColor: '#F8FAFC', flexShrink: 0 }}
+                      style={{ width: '80px', height: '140px', border: '2px dashed #C8D2CB', borderRadius: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', backgroundColor: '#F5F7F4', flexShrink: 0 }}
                     >
-                      <Plus size={18} color="#64748B" />
-                      <span style={{ fontSize: '10.5px', color: '#64748B', marginTop: '4px' }}>Add</span>
+                      <Plus size={18} color="#5B6B62" />
+                      <span style={{ fontSize: '10.5px', color: '#5B6B62', marginTop: '4px' }}>Add</span>
                     </div>
                   </div>
                 </div>
@@ -915,9 +921,9 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
             disabled={submitting || !updateForm.version || !updateForm.name.trim()}
             className="btn btn-primary btn-block btn-lg"
             id="rollout-update-btn"
-            style={{ height: '52px', fontSize: '16px', fontWeight: '800', boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)' }}
+            style={{ height: '52px', fontSize: '16px', fontWeight: '800', boxShadow: '0 4px 14px rgba(14, 122, 85, 0.35)' }}
           >
-            {submitting ? 'Verifying & Rolling Out Update...' : `🚀 Roll Out Version ${updateForm.version || ''} to Production`}
+            {submitting ? 'Releasing update…' : `Release version ${updateForm.version || ''} to Production`}
           </button>
         </div>
       )}

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
-import { readDb, writeDb } from './db.js';
+import { readDb as readStoreDb, writeDb } from './db.js';
 import {
   connectMongo,
   ensureMongoConnection,
@@ -171,6 +171,82 @@ app.get('/api/media/:id', async (req, res) => {
   }
 });
 
+// ── Share previews ──
+// Link previews (WhatsApp, Telegram, X, Facebook) don't run JavaScript, so app pages
+// are served with their own title, description and image in the HTML head.
+let pageTemplateCache = { html: null, at: 0 };
+
+async function loadPageTemplate(req) {
+  if (pageTemplateCache.html && Date.now() - pageTemplateCache.at < 5 * 60 * 1000) {
+    return pageTemplateCache.html;
+  }
+  let html = null;
+  const distIndex = path.join(__dirname, '../dist/index.html');
+  if (fs.existsSync(distIndex)) {
+    html = fs.readFileSync(distIndex, 'utf8');
+  } else if (req.headers.host) {
+    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+    const response = await fetch(`${proto}://${req.headers.host}/index.html`);
+    if (response.ok) html = await response.text();
+  }
+  if (html) pageTemplateCache = { html, at: Date.now() };
+  return html;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function absoluteUrl(req, value) {
+  if (!value || typeof value !== 'string' || value.startsWith('data:')) return null;
+  if (/^https?:\/\//i.test(value)) return value;
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+  return `${proto}://${req.headers.host}${value.startsWith('/') ? '' : '/'}${value}`;
+}
+
+app.get('/product/:slug', async (req, res, next) => {
+  try {
+    const [html] = await Promise.all([loadPageTemplate(req), connectMongo().catch(() => false)]);
+    if (!html) return next();
+    const db = readDb();
+    const product = (db.products || []).find(p => (p.slug === req.params.slug || p.id === req.params.slug) && p.status === 'Published');
+    if (!product) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.send(html);
+    }
+
+    const title = `${product.name} — TobiyaStudio`;
+    const description = product.shortDescription || product.description || `Get ${product.name} on TobiyaStudio.`;
+    const image = absoluteUrl(req, product.coverImage) || absoluteUrl(req, product.icon);
+    const url = absoluteUrl(req, `/product/${product.slug}`);
+    const tags = [
+      `<meta property="og:title" content="${escapeHtml(title)}" />`,
+      `<meta property="og:description" content="${escapeHtml(description)}" />`,
+      `<meta property="og:type" content="website" />`,
+      url ? `<meta property="og:url" content="${escapeHtml(url)}" />` : '',
+      image ? `<meta property="og:image" content="${escapeHtml(image)}" />` : '',
+      `<meta name="twitter:card" content="${product.coverImage ? 'summary_large_image' : 'summary'}" />`
+    ].filter(Boolean).join('\n    ');
+
+    const page = html
+      .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
+      .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${escapeHtml(description)}" />`)
+      .replace(/<meta property="og:[^>]*>\s*/g, '')
+      .replace('</head>', `    ${tags}\n  </head>`);
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
+    return res.send(page);
+  } catch (err) {
+    console.warn('[share] could not build app page:', err.message);
+    return next();
+  }
+});
+
 // API health and status check endpoint for Vercel & monitoring
 app.get('/api', (req, res) => {
   res.json({
@@ -185,6 +261,117 @@ app.get('/api', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
+
+// Ratings shown in the store are computed from real reviews only.
+// A product with no reviews has rating 0 and reviewCount 0 (the UI then hides the stars).
+function syncReviewStats(db) {
+  if (!db || !Array.isArray(db.products)) return db;
+  const stats = new Map();
+  for (const r of db.reviews || []) {
+    const value = Number(r.rating);
+    if (!r.productId || !Number.isFinite(value)) continue;
+    const entry = stats.get(r.productId) || { sum: 0, count: 0 };
+    entry.sum += value;
+    entry.count += 1;
+    stats.set(r.productId, entry);
+  }
+  for (const product of db.products) {
+    const entry = stats.get(product.id);
+    product.reviewCount = entry ? entry.count : 0;
+    product.rating = entry ? Number((entry.sum / entry.count).toFixed(1)) : 0;
+  }
+  return db;
+}
+
+function readDb() {
+  return syncReviewStats(readStoreDb());
+}
+
+// Month and year for release dates, e.g. "December 2026"
+function currentReleaseDate() {
+  return new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+// ── Admin authentication ──
+// The admin email and password come from the server environment (Vercel → Settings →
+// Environment Variables): ADMIN_EMAIL and ADMIN_PASSWORD. Nothing is hardcoded.
+// Sessions are signed tokens (HMAC) so they work across serverless instances.
+const ADMIN_TOKEN_PREFIX = 'adm1.';
+const ADMIN_SESSION_HOURS = 12;
+
+function getAdminCredentials() {
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '';
+  if (!email || !password) return null;
+  return { email, password };
+}
+
+function getAdminSigningKey() {
+  const creds = getAdminCredentials();
+  if (!creds) return null;
+  const secret = process.env.ADMIN_SESSION_SECRET || `${creds.email}:${creds.password}`;
+  return crypto.createHash('sha256').update(`tobiyastudio-admin-session:${secret}`).digest();
+}
+
+function signAdminPayload(payload) {
+  const key = getAdminSigningKey();
+  if (!key) return null;
+  return crypto.createHmac('sha256', key).update(payload).digest('base64url');
+}
+
+function issueAdminToken() {
+  const expiresAt = Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000;
+  const payload = `${expiresAt}.${crypto.randomBytes(9).toString('base64url')}`;
+  const signature = signAdminPayload(payload);
+  return signature ? { token: `${ADMIN_TOKEN_PREFIX}${payload}.${signature}`, expiresAt } : null;
+}
+
+function verifyAdminToken(token) {
+  if (typeof token !== 'string' || !token.startsWith(ADMIN_TOKEN_PREFIX)) return false;
+  const parts = token.slice(ADMIN_TOKEN_PREFIX.length).split('.');
+  if (parts.length !== 3) return false;
+  const [expiresAt, nonce, signature] = parts;
+  if (!/^\d+$/.test(expiresAt) || Number(expiresAt) < Date.now()) return false;
+  const expected = signAdminPayload(`${expiresAt}.${nonce}`);
+  if (!expected) return false;
+  const a = Buffer.from(signature);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function safeEqualText(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+function isAdminRequest(req) {
+  return verifyAdminToken(extractAuthToken(req));
+}
+
+// Route guard for everything that changes the store or reads private admin data
+function requireAdmin(req, res, next) {
+  if (isAdminRequest(req)) return next();
+  return res.status(401).json({ error: 'Admin sign-in required.', requiresAdmin: true });
+}
+
+// Simple per-instance throttle for admin login attempts
+const adminLoginAttempts = new Map();
+function adminLoginBlocked(ip) {
+  const now = Date.now();
+  const entry = adminLoginAttempts.get(ip);
+  if (!entry || now - entry.first > 15 * 60 * 1000) return false;
+  return entry.count >= 8;
+}
+function recordAdminLoginFailure(ip) {
+  const now = Date.now();
+  const entry = adminLoginAttempts.get(ip);
+  if (!entry || now - entry.first > 15 * 60 * 1000) {
+    adminLoginAttempts.set(ip, { first: now, count: 1 });
+  } else {
+    entry.count += 1;
+  }
+}
 
 // Helper to write both local cache and MongoDB Atlas
 async function saveData(db) {
@@ -301,11 +488,13 @@ function getAuthenticatedUser(req) {
   const token = extractAuthToken(req);
   if (!token) return null;
 
-  if (token.startsWith('tok_admin_')) {
+  if (token.startsWith(ADMIN_TOKEN_PREFIX)) {
+    if (!verifyAdminToken(token)) return null;
+    const creds = getAdminCredentials();
     return {
       id: 'admin-01',
-      name: 'Super Admin',
-      email: 'admin@tobiyastudio.com',
+      name: 'Administrator',
+      email: creds ? creds.email : '',
       role: 'admin'
     };
   }
@@ -319,6 +508,7 @@ function getAuthenticatedUser(req) {
       name: user.name,
       email: user.email,
       avatar: user.avatar || (user.name ? user.name.slice(0, 2).toUpperCase() : 'US'),
+      picture: user.picture || null,
       createdAt: user.createdAt
     };
   }
@@ -429,6 +619,9 @@ function parseSizeMB(sizeStr) {
 
 // GET /api/products (with filtering, search, sorting)
 app.get('/api/products', (req, res) => {
+  if ((req.query.allStatus === 'true' || req.query.status) && !isAdminRequest(req)) {
+    return res.status(401).json({ error: 'Admin sign-in required.', requiresAdmin: true });
+  }
   const db = readDb();
   let { search, category, platform, tag, sort, status, allStatus, minRating, minSizeMB, maxSizeMB, limit = 50, offset = 0 } = req.query;
 
@@ -444,13 +637,10 @@ app.get('/api/products', (req, res) => {
 
   if (search) {
     const q = search.toLowerCase().trim();
-    list = list.filter(p => 
-      p.name.toLowerCase().includes(q) ||
-      p.shortDescription.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q) ||
-      p.developerName.toLowerCase().includes(q) ||
-      (p.tags && p.tags.some(t => t.toLowerCase().includes(q)))
+    const has = (value) => String(value || '').toLowerCase().includes(q);
+    list = list.filter(p =>
+      has(p.name) || has(p.shortDescription) || has(p.description) || has(p.category) || has(p.developerName) ||
+      (Array.isArray(p.tags) && p.tags.some(has))
     );
   }
 
@@ -583,7 +773,7 @@ app.get('/api/products/:slug', async (req, res) => {
   const reviews = db.reviews.filter(r => r.productId === product.id);
   const publisher = db.publishers.find(pub => pub.id === product.developerId);
   const related = db.products
-    .filter(p => p.id !== product.id && (p.category === product.category || p.developerId === product.developerId))
+    .filter(p => p.id !== product.id && p.status === 'Published' && (p.category === product.category || p.developerId === product.developerId))
     .slice(0, 4)
     .map(p => toProductSummary(p));
 
@@ -597,7 +787,7 @@ app.get('/api/products/:slug', async (req, res) => {
 });
 
 // POST /api/products (Submit new product - Play Store Console compatible)
-app.post('/api/products', async (req, res) => {
+app.post('/api/products', requireAdmin, async (req, res) => {
   sanitizeUrlFields(req.body);
   const db = readDb();
   const {
@@ -621,13 +811,13 @@ app.post('/api/products', async (req, res) => {
     icon,
     coverImage,
     screenshots = [],
-    contentRating = 'Everyone (PEGI 3)',
+    contentRating = null,
     contentRatingDetails = null,
     dataSafety = null,
     adsDeclaration = null,
     targetAudience = null,
     appAccess = null,
-    privacyPolicyUrl = 'https://tobiyastudio.com/privacy',
+    privacyPolicyUrl = null,
     developerId = 'pub-tobiyastudio',
     developerName = 'TobiyaStudio'
   } = req.body;
@@ -651,16 +841,16 @@ app.post('/api/products', async (req, res) => {
     developerId,
     developerName,
     icon: icon || '/assets/icons/kpi-tracker.svg',
-    coverImage: coverImage || '/assets/covers/kpi-tracker-cover.svg',
-    screenshots: Array.isArray(screenshots) && screenshots.length > 0 ? screenshots : ['/assets/screenshots/football-quiz-1.svg', '/assets/screenshots/football-quiz-2.svg'],
-    rating: 5.0,
-    reviewCount: 1,
+    coverImage: coverImage || null,
+    screenshots: Array.isArray(screenshots) ? screenshots : [],
+    rating: 0,
+    reviewCount: 0,
     downloadCount: 0,
     viewCount: 1,
     version,
     versionCode: Number(versionCode) || 1,
     fileSize: platform === 'Web' ? 'Web App' : (fileSize || '25 MB'),
-    updatedDate: 'September 2026',
+    updatedDate: currentReleaseDate(),
     status: req.body.status || 'Published',
     submittedAt: new Date().toISOString(),
     isFeatured: false,
@@ -676,30 +866,14 @@ app.post('/api/products', async (req, res) => {
     track,
     releaseNotes,
     contentRating,
-    contentRatingDetails: contentRatingDetails || {
-      violence: 'None',
-      sexuality: 'None',
-      language: 'None',
-      substances: 'None',
-      userInteraction: 'No',
-      locationSharing: 'No'
-    },
-    dataSafety: dataSafety || {
-      collectsData: false,
-      encryptedInTransit: true,
-      deletionRequested: true,
-      collectedTypes: ['Diagnostic info']
-    },
+    contentRatingDetails: contentRatingDetails || null,
+    dataSafety: dataSafety || null,
     adsDeclaration: adsDeclaration !== undefined ? adsDeclaration : { hasAds: false },
     targetAudience: targetAudience || { ageBrackets: ['13-17', '18+'], appealsToChildren: false },
     appAccess: appAccess || { isRestricted: false, instructions: '' },
     privacyPolicyUrl,
-    tags: Array.isArray(tags) ? tags : ['new', 'app'],
-    features: Array.isArray(features) && features.length > 0 ? features : [
-      'Engineered for maximum reliability and speed',
-      'Intuitive user interface with distraction-free workflow',
-      'Regular security updates and performance optimizations'
-    ],
+    tags: Array.isArray(tags) ? tags : [],
+    features: Array.isArray(features) ? features.filter(f => typeof f === 'string' && f.trim()) : [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
@@ -710,7 +884,8 @@ app.post('/api/products', async (req, res) => {
     productId: id,
     version,
     versionCode: newProduct.versionCode,
-    releaseDate: 'September 2026',
+    releaseDate: currentReleaseDate(),
+    releasedAt: new Date().toISOString(),
     fileSize: newProduct.fileSize,
     minAndroid: minRequirement,
     targetSdk,
@@ -728,7 +903,7 @@ app.post('/api/products', async (req, res) => {
 });
 
 // PUT /api/products/:id (Update existing product metadata or release new version)
-app.put('/api/products/:id', async (req, res) => {
+app.put('/api/products/:id', requireAdmin, async (req, res) => {
   sanitizeUrlFields(req.body);
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
@@ -749,7 +924,8 @@ app.put('/api/products/:id', async (req, res) => {
       productId: existing.id,
       version: req.body.version,
       versionCode: Number(req.body.versionCode) || ((existing.versionCode || 1) + 1),
-      releaseDate: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      releaseDate: currentReleaseDate(),
+      releasedAt: new Date().toISOString(),
       fileSize: req.body.fileSize || existing.fileSize,
       minAndroid: req.body.minRequirement || existing.minRequirement || 'Android 8.0+ (API 26)',
       targetSdk: req.body.targetSdk || existing.targetSdk || 'Android 14 (API 34)',
@@ -769,7 +945,7 @@ app.put('/api/products/:id', async (req, res) => {
     fileSize: req.body.fileSize || existing.fileSize,
     releaseNotes: req.body.releaseNotes || existing.releaseNotes,
     apkUrl: req.body.apkUrl || existing.apkUrl,
-    updatedDate: isVersionUpdate ? newVersionEntry.releaseDate : (req.body.updatedDate || existing.updatedDate || 'September 2026'),
+    updatedDate: isVersionUpdate ? newVersionEntry.releaseDate : (req.body.updatedDate || existing.updatedDate || currentReleaseDate()),
     updatedAt: new Date().toISOString()
   };
 
@@ -778,7 +954,7 @@ app.put('/api/products/:id', async (req, res) => {
 });
 
 // POST /api/products/:id/releases (Dedicated New Version Release Endpoint)
-app.post('/api/products/:id/releases', async (req, res) => {
+app.post('/api/products/:id/releases', requireAdmin, async (req, res) => {
   sanitizeUrlFields(req.body);
   const db = readDb();
   const idx = db.products.findIndex(p => p.id === req.params.id || p.slug === req.params.id);
@@ -806,6 +982,17 @@ app.post('/api/products/:id/releases', async (req, res) => {
     return res.status(400).json({ error: 'Version name is required (e.g. 1.3.0)' });
   }
 
+  const highestCode = Math.max(
+    Number(product.versionCode) || 0,
+    ...db.productVersions.filter(v => v.productId === product.id).map(v => Number(v.versionCode) || 0)
+  );
+  if (versionCode !== undefined && versionCode !== '' && Number(versionCode) <= highestCode) {
+    return res.status(400).json({ error: `Version code must be higher than ${highestCode}.` });
+  }
+  if (db.productVersions.some(v => v.productId === product.id && String(v.version).trim() === String(version).trim())) {
+    return res.status(400).json({ error: `Version ${version} already exists. Use a new version name.` });
+  }
+
   // 1. Archive prior version records
   db.productVersions.forEach(v => {
     if (v.productId === product.id) v.isLatest = false;
@@ -816,8 +1003,9 @@ app.post('/api/products/:id/releases', async (req, res) => {
     id: `ver-${Date.now()}`,
     productId: product.id,
     version,
-    versionCode: Number(versionCode) || ((product.versionCode || 1) + 1),
-    releaseDate: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    versionCode: Number(versionCode) || (highestCode + 1),
+    releaseDate: currentReleaseDate(),
+    releasedAt: new Date().toISOString(),
     fileSize: fileSize || product.fileSize || '25 MB',
     minAndroid: minRequirement || product.minRequirement || 'Android 8.0+ (API 26)',
     targetSdk: targetSdk || product.targetSdk || 'Android 14 (API 34)',
@@ -850,7 +1038,7 @@ app.post('/api/products/:id/releases', async (req, res) => {
 });
 
 // DELETE /api/products/:id
-app.delete('/api/products/:id', async (req, res) => {
+app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   const db = readDb();
   const prodIndex = (db.products || []).findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (prodIndex === -1) return res.status(404).json({ error: 'Product not found' });
@@ -876,19 +1064,31 @@ app.post('/api/products/:id/reviews', async (req, res) => {
   const product = db.products.find(p => p.id === req.params.id || p.slug === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
 
-  const { userName = 'Anonymous', rating = 5, comment } = req.body;
-  if (!comment) return res.status(400).json({ error: 'Comment is required' });
+  const reviewer = await resolveAuthenticatedUser(req);
+  if (!reviewer) {
+    return res.status(401).json({ error: 'Please sign in to post a review.', requiresAuth: true });
+  }
 
-  const userInitials = userName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'US';
+  const { rating, comment } = req.body || {};
+  const stars = Math.round(Number(rating));
+  if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
+    return res.status(400).json({ error: 'Choose a rating from 1 to 5 stars.' });
+  }
+  const text = typeof comment === 'string' ? comment.trim().slice(0, 1500) : '';
+  if (!text) return res.status(400).json({ error: 'Please write a few words about the app.' });
+
+  const userName = reviewer.name || 'User';
+  const userInitials = userName.split(/\s+/).map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'U';
   const newReview = {
     id: `rev-${Date.now()}`,
     productId: product.id,
+    userId: reviewer.id,
     userName,
     userAvatar: userInitials,
-    rating: Number(rating),
-    date: 'Just now',
+    rating: stars,
+    date: new Date().toISOString(),
     verified: true,
-    comment
+    comment: text
   };
 
   db.reviews.unshift(newReview);
@@ -1157,7 +1357,7 @@ app.get('/api/publishers/:slug', (req, res) => {
 // 5. ADMIN METRICS & DASHBOARD
 // ==========================================
 
-app.get('/api/admin/metrics', (req, res) => {
+app.get('/api/admin/metrics', requireAdmin, (req, res) => {
   const db = readDb();
   const totalProducts = db.products.length;
   const totalDownloads = db.products.reduce((sum, p) => sum + (p.downloadCount || 0), 0);
@@ -1575,38 +1775,53 @@ app.post('/api/auth/logout', async (req, res) => {
 });
 
 // Admin Auth: POST /api/admin/login
-app.post('/api/admin/login', (req, res) => {
-  const { email, password } = req.body;
+app.post('/api/admin/login', async (req, res) => {
+  const creds = getAdminCredentials();
+  if (!creds) {
+    return res.status(503).json({ error: 'Admin sign-in is not set up on this server yet.' });
+  }
+
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  if (adminLoginBlocked(ip)) {
+    return res.status(429).json({ error: 'Too many attempts. Please wait 15 minutes and try again.' });
+  }
+
+  const { email, password } = req.body || {};
   if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
+    return res.status(400).json({ error: 'Enter your admin email and password.' });
   }
 
-  const cleanEmail = email.toLowerCase().trim();
-  if (cleanEmail === 'admin@tobiyastudio.com' && password === 'admin123') {
-    return res.json({
-      success: true,
-      token: `tok_admin_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      user: {
-        id: 'admin-01',
-        name: 'Super Admin',
-        email: 'admin@tobiyastudio.com',
-        role: 'Lead Platform Reviewer'
-      }
-    });
+  const emailOk = safeEqualText(String(email).toLowerCase().trim(), creds.email);
+  const passwordOk = safeEqualText(String(password), creds.password);
+  if (!emailOk || !passwordOk) {
+    recordAdminLoginFailure(ip);
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return res.status(401).json({ error: 'Incorrect email or password.' });
   }
 
-  res.status(401).json({ error: 'Invalid admin email or password. Use admin@tobiyastudio.com / admin123' });
+  const session = issueAdminToken();
+  return res.json({
+    success: true,
+    token: session.token,
+    expiresAt: session.expiresAt,
+    user: { id: 'admin-01', name: 'Administrator', email: creds.email, role: 'admin' }
+  });
+});
+
+// Lets the admin page check that its saved session is still valid
+app.get('/api/admin/session', requireAdmin, (req, res) => {
+  res.json({ ok: true });
 });
 
 // Admin: GET /api/admin/pending
-app.get('/api/admin/pending', (req, res) => {
+app.get('/api/admin/pending', requireAdmin, (req, res) => {
   const db = readDb();
   const pending = db.products.filter(p => p.status === 'Pending Approval');
   res.json({ pendingProducts: pending, count: pending.length });
 });
 
 // Admin: POST /api/admin/products/:id/approve
-app.post('/api/admin/products/:id/approve', async (req, res) => {
+app.post('/api/admin/products/:id/approve', requireAdmin, async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -1619,7 +1834,7 @@ app.post('/api/admin/products/:id/approve', async (req, res) => {
 });
 
 // Admin: POST /api/admin/products/:id/reject
-app.post('/api/admin/products/:id/reject', async (req, res) => {
+app.post('/api/admin/products/:id/reject', requireAdmin, async (req, res) => {
   const db = readDb();
   const product = db.products.find(p => p.id === req.params.id);
   if (!product) return res.status(404).json({ error: 'Product not found' });
@@ -1632,7 +1847,7 @@ app.post('/api/admin/products/:id/reject', async (req, res) => {
 });
 
 // Admin: DELETE /api/admin/products/:id (Delete application from store)
-app.delete('/api/admin/products/:id', async (req, res) => {
+app.delete('/api/admin/products/:id', requireAdmin, async (req, res) => {
   const db = readDb();
   const prodIndex = (db.products || []).findIndex(p => p.id === req.params.id || p.slug === req.params.id);
   if (prodIndex === -1) return res.status(404).json({ error: 'Product not found' });
@@ -1654,7 +1869,7 @@ app.delete('/api/admin/products/:id', async (req, res) => {
 });
 
 // Admin: GET /api/admin/reviews (all reviews for moderation)
-app.get('/api/admin/reviews', (req, res) => {
+app.get('/api/admin/reviews', requireAdmin, (req, res) => {
   const db = readDb();
   const reviews = (db.reviews || []).map(r => {
     const product = db.products.find(p => p.id === r.productId);
@@ -1669,7 +1884,7 @@ app.get('/api/admin/reviews', (req, res) => {
 });
 
 // Admin: DELETE /api/admin/reviews/:id (delete spam/inappropriate review)
-app.delete('/api/admin/reviews/:id', async (req, res) => {
+app.delete('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
   const db = readDb();
   const reviewIndex = (db.reviews || []).findIndex(r => r.id === req.params.id);
   if (reviewIndex === -1) return res.status(404).json({ error: 'Review not found' });
@@ -1685,7 +1900,7 @@ app.delete('/api/admin/reviews/:id', async (req, res) => {
       product.rating = Number((sum / productReviews.length).toFixed(1));
       product.reviewCount = productReviews.length;
     } else {
-      product.rating = 5.0;
+      product.rating = 0;
       product.reviewCount = 0;
     }
   }
@@ -1695,7 +1910,7 @@ app.delete('/api/admin/reviews/:id', async (req, res) => {
 });
 
 // Admin: GET /api/admin/analytics
-app.get('/api/admin/analytics', (req, res) => {
+app.get('/api/admin/analytics', requireAdmin, (req, res) => {
   const db = readDb();
   const products = db.products || [];
   const totalDownloads = products.reduce((sum, p) => sum + (p.downloadCount || 0), 0);
@@ -1710,7 +1925,7 @@ app.get('/api/admin/analytics', (req, res) => {
       name: p.name,
       icon: p.icon,
       downloads: p.downloadCount || 0,
-      rating: p.rating || 5.0,
+      rating: p.rating || 0,
       category: p.category
     }));
 
@@ -1739,7 +1954,7 @@ app.get('/api/admin/analytics', (req, res) => {
 });
 
 // Multer upload endpoint with auto app size detection and APK metadata
-app.post('/api/upload', (req, res) => {
+app.post('/api/upload', requireAdmin, (req, res) => {
   upload.single('file')(req, res, async (err) => {
     if (err) {
       console.error('[Upload Error]:', err);
@@ -1802,7 +2017,7 @@ app.post('/api/upload', (req, res) => {
 });
 
 // Multer upload endpoint for multiple screenshots
-app.post('/api/upload/multiple', (req, res) => {
+app.post('/api/upload/multiple', requireAdmin, (req, res) => {
   upload.array('files', 12)(req, res, async (err) => {
     if (err) {
       console.error('[Multiple Upload Error]:', err);

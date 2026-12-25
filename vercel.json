@@ -37,6 +37,10 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/product/:slug",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/((?!api|uploads|assets|favicon\\.svg).*)",
       "destination": "/index.html"
     }

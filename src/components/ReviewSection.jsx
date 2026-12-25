@@ -1,350 +1,199 @@
-import React, { useState, useEffect } from 'react';
-import { Star, MessageSquare, ThumbsUp, CheckCircle, AlertCircle, Send, User } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Star } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
-export default function ReviewSection({ product, onRatingUpdated }) {
-  const [reviews, setReviews] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(false);
+const STAR_WORDS = { 1: 'Poor', 2: 'Fair', 3: 'Okay', 4: 'Good', 5: 'Excellent' };
 
-  // Form State
-  const [authorName, setAuthorName] = useState('');
-  const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
+export function formatReviewDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function Stars({ value, size = 14 }) {
+  return (
+    <span className="stars" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map(s => (
+        <Star key={s} size={size} fill={s <= value ? 'currentColor' : 'none'} className={s <= value ? 'is-on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+export default function ReviewSection({ product, initialReviews, onRatingUpdated }) {
+  const { isAuthenticated, token, user, openAuthModal } = useAuth();
+  const [reviews, setReviews] = useState(initialReviews || []);
+  const [loading, setLoading] = useState(!initialReviews);
+  const [rating, setRating] = useState(0);
+  const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [posted, setPosted] = useState(false);
 
   useEffect(() => {
-    fetchReviews();
-  }, [product.id]);
-
-  const fetchReviews = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/products/${product.id}/reviews`);
-      if (res.ok) {
-        const data = await res.json();
-        setReviews(data.reviews || []);
-      }
-    } catch (err) {
-      console.error('Error fetching reviews:', err);
-    } finally {
+    if (initialReviews) {
+      setReviews(initialReviews);
       setLoading(false);
+      return undefined;
     }
-  };
+    let alive = true;
+    setLoading(true);
+    fetch(`/api/products/${encodeURIComponent(product.id)}/reviews`)
+      .then(res => (res.ok ? res.json() : { reviews: [] }))
+      .then(data => { if (alive) setReviews(data.reviews || []); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [product.id, initialReviews]);
 
-  const handleSubmitReview = async (e) => {
+  const total = reviews.length;
+  const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  reviews.forEach(r => {
+    const s = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 0)));
+    if (s) counts[s] += 1;
+  });
+  const average = total ? reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / total : 0;
+  const alreadyReviewed = Boolean(user && reviews.some(r => r.userId && r.userId === user.id));
+
+  const submit = async (e) => {
     e.preventDefault();
-    if (!comment.trim()) return;
-
+    setError('');
+    if (!rating) { setError('Choose how many stars to give.'); return; }
+    if (!comment.trim()) { setError('Write a few words about the app.'); return; }
     setSubmitting(true);
-    setError(null);
-    setSuccess(false);
-
     try {
-      const res = await fetch(`/api/products/${product.id}/reviews`, {
+      const res = await fetch(`/api/products/${encodeURIComponent(product.id)}/reviews`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userName: authorName.trim() || 'Verified User',
-          rating: Number(rating),
-          comment: comment.trim()
-        })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ rating, comment: comment.trim() })
       });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || 'Failed to submit review');
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        openAuthModal({ prompt: 'Your session ended. Sign in again to post your review.' });
+        return;
       }
-
-      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Your review could not be posted. Try again.');
       setReviews(prev => [data.review, ...prev]);
       setComment('');
-      setAuthorName('');
-      setSuccess(true);
-      if (onRatingUpdated) {
-        onRatingUpdated(data.rating, data.reviewCount);
-      }
-      setTimeout(() => setSuccess(false), 4000);
+      setRating(0);
+      setPosted(true);
+      if (onRatingUpdated) onRatingUpdated(data.rating, data.reviewCount);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Your review could not be posted. Try again.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Calculate rating counts for breakdown bars
-  const totalCount = reviews.length;
-  const ratingCounts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-  reviews.forEach(r => {
-    const star = Math.min(5, Math.max(1, Math.round(r.rating || 5)));
-    ratingCounts[star] = (ratingCounts[star] || 0) + 1;
-  });
-
-  const avgRating = totalCount > 0
-    ? (reviews.reduce((sum, r) => sum + (r.rating || 5), 0) / totalCount).toFixed(1)
-    : (product.rating || 5.0).toFixed(1);
+  const shown = hover || rating;
 
   return (
-    <div style={{
-      backgroundColor: '#FFFFFF',
-      borderRadius: '24px',
-      border: '1px solid #E2E8F0',
-      padding: '32px',
-      boxShadow: 'var(--shadow-sm)',
-      marginBottom: '36px'
-    }}>
-      {/* Title */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
-        <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <MessageSquare size={20} color="#2563EB" /> Ratings & User Reviews
-        </h2>
-        <span style={{ fontSize: '13px', color: '#64748B', fontWeight: '600' }}>
-          {totalCount} {totalCount === 1 ? 'Review' : 'Reviews'}
-        </span>
-      </div>
+    <section className="reviews" aria-labelledby="reviews-title">
+      <h2 id="reviews-title" className="pd-h2">Ratings and reviews</h2>
 
-      {/* Ratings Summary Card */}
-      <div className="r-grid r-collapse-sm" style={{
-        '--cols': 'auto 1fr',
-        gap: '20px 32px',
-        backgroundColor: '#F8FAFC',
-        borderRadius: '18px',
-        padding: '24px',
-        border: '1px solid #E2E8F0',
-        marginBottom: '28px',
-        alignItems: 'center'
-      }}>
-        {/* Left: Big Score */}
-        <div style={{ textAlign: 'center', minWidth: '110px' }}>
-          <div style={{ fontSize: '46px', fontWeight: '900', color: '#0F172A', lineHeight: '1' }}>
-            {avgRating}
+      {total > 0 ? (
+        <div className="reviews-summary">
+          <div className="reviews-score">
+            <span className="reviews-average">{average.toFixed(1)}</span>
+            <Stars value={Math.round(average)} size={16} />
+            <span className="reviews-total">{total} {total === 1 ? 'review' : 'reviews'}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '2px', margin: '8px 0 4px' }}>
-            {[1, 2, 3, 4, 5].map(star => (
-              <Star
-                key={star}
-                size={16}
-                fill={star <= Math.round(avgRating) ? '#F59E0B' : 'none'}
-                color={star <= Math.round(avgRating) ? '#F59E0B' : '#CBD5E1'}
-              />
-            ))}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748B' }}>
-            {totalCount} ratings
-          </div>
-        </div>
-
-        {/* Right: 5-to-1 Star Breakdown Bars */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {[5, 4, 3, 2, 1].map(star => {
-            const count = ratingCounts[star] || 0;
-            const pct = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
-            return (
-              <div key={star} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px' }}>
-                <span style={{ width: '20px', fontWeight: '700', color: '#475569', textAlign: 'right' }}>
-                  {star}★
-                </span>
-                <div style={{ flex: 1, height: '8px', backgroundColor: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{
-                    width: `${pct}%`,
-                    height: '100%',
-                    backgroundColor: star >= 4 ? '#16A34A' : star === 3 ? '#F59E0B' : '#EF4444',
-                    borderRadius: '4px',
-                    transition: 'width 0.3s ease'
-                  }} />
-                </div>
-                <span style={{ width: '32px', color: '#64748B', textAlign: 'right', fontSize: '11px' }}>
-                  {count}
-                </span>
+          <dl className="reviews-bars">
+            {[5, 4, 3, 2, 1].map(s => (
+              <div key={s} className="reviews-bar">
+                <dt>{s} <span className="sr-only">stars</span></dt>
+                <dd>
+                  <span className="reviews-track"><span style={{ width: `${total ? (counts[s] / total) * 100 : 0}%` }} /></span>
+                  <span className="reviews-count">{counts[s]}</span>
+                </dd>
               </div>
-            );
-          })}
+            ))}
+          </dl>
         </div>
-      </div>
+      ) : !loading && (
+        <p className="reviews-empty">No reviews yet. If you've used {product.name}, tell others what you think.</p>
+      )}
 
-      {/* Write a Review Form */}
-      <div style={{
-        backgroundColor: '#FFFFFF',
-        borderRadius: '16px',
-        border: '1px solid #E2E8F0',
-        padding: '20px',
-        marginBottom: '28px',
-        boxShadow: 'var(--shadow-xs)'
-      }}>
-        <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', marginBottom: '14px' }}>
-          Rate this Application
-        </h3>
-
-        <form onSubmit={handleSubmitReview}>
-          {/* Star Picker */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '13px', color: '#475569', fontWeight: '600' }}>Your Rating:</span>
-            <div style={{ display: 'flex', gap: '4px', cursor: 'pointer' }}>
-              {[1, 2, 3, 4, 5].map(s => {
-                const isLit = (hoverRating || rating) >= s;
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setRating(s)}
-                    onMouseEnter={() => setHoverRating(s)}
-                    onMouseLeave={() => setHoverRating(0)}
-                    style={{ background: 'none', border: 'none', padding: '2px', cursor: 'pointer' }}
-                  >
-                    <Star
-                      size={22}
-                      fill={isLit ? '#F59E0B' : 'none'}
-                      color={isLit ? '#F59E0B' : '#CBD5E1'}
-                    />
-                  </button>
-                );
-              })}
+      {!isAuthenticated ? (
+        <div className="reviews-signin">
+          <p>Sign in with Google to rate {product.name}.</p>
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => openAuthModal({ prompt: `Sign in with Google to review ${product.name}.` })}
+          >
+            Sign in to review
+          </button>
+        </div>
+      ) : posted || alreadyReviewed ? (
+        <p className="reviews-thanks" role="status">
+          {posted ? 'Thanks, your review is posted.' : 'You have reviewed this app.'}
+        </p>
+      ) : (
+        <form className="review-form" onSubmit={submit} noValidate>
+          <fieldset className="review-stars">
+            <legend>Your rating</legend>
+            <div className="review-stars-row" onMouseLeave={() => setHover(0)}>
+              {[1, 2, 3, 4, 5].map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`review-star ${s <= shown ? 'is-on' : ''}`}
+                  aria-label={`Rate ${s} ${s === 1 ? 'star' : 'stars'}`}
+                  aria-pressed={rating === s}
+                  onClick={() => setRating(s)}
+                  onMouseEnter={() => setHover(s)}
+                >
+                  <Star size={26} fill={s <= shown ? 'currentColor' : 'none'} />
+                </button>
+              ))}
+              <span className="review-star-word" aria-live="polite">{shown ? STAR_WORDS[shown] : ''}</span>
             </div>
-            <span style={{ fontSize: '12.5px', fontWeight: '700', color: '#0F172A', marginLeft: '6px' }}>
-              {rating === 5 ? '5 Stars — Excellent' : rating === 4 ? '4 Stars — Good' : rating === 3 ? '3 Stars — Average' : rating === 2 ? '2 Stars — Fair' : '1 Star — Poor'}
-            </span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px', marginBottom: '14px' }}>
-            <input
-              type="text"
-              placeholder="Your Name or Nickname (optional)"
-              value={authorName}
-              onChange={e => setAuthorName(e.target.value)}
-              className="input-control"
-              style={{ fontSize: '13.5px' }}
-            />
-            <textarea
-              rows={3}
-              placeholder="Share your experience with this app... What did you like or what could be improved?"
-              value={comment}
-              onChange={e => setComment(e.target.value)}
-              required
-              className="input-control"
-              style={{ fontSize: '13.5px' }}
-            />
-          </div>
-
-          {error && (
-            <div style={{ color: '#DC2626', fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-              <AlertCircle size={14} /> {error}
-            </div>
-          )}
-
-          {success && (
-            <div style={{ color: '#16A34A', fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-              <CheckCircle size={14} /> Thank you! Your review has been published.
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button
-              type="submit"
-              disabled={submitting || !comment.trim()}
-              className="btn btn-primary btn-sm"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <Send size={13} /> {submitting ? 'Submitting...' : 'Post Review'}
+          </fieldset>
+          <label className="review-label" htmlFor="review-text">Your review</label>
+          <textarea
+            id="review-text"
+            rows={3}
+            maxLength={1500}
+            className="input-control"
+            placeholder="What worked well? What could be better?"
+            value={comment}
+            onChange={e => setComment(e.target.value)}
+          />
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="review-actions">
+            <span className="review-as">Posting as {user?.name || 'you'}</span>
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              {submitting ? 'Posting…' : 'Post review'}
             </button>
           </div>
         </form>
-      </div>
+      )}
 
-      {/* Reviews List */}
-      <div>
-        <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', marginBottom: '16px' }}>
-          User Reviews ({reviews.length})
-        </h3>
-
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '24px', color: '#64748B', fontSize: '13.5px' }}>
-            Loading reviews...
-          </div>
-        ) : reviews.length === 0 ? (
-          <div style={{
-            textAlign: 'center',
-            padding: '32px',
-            backgroundColor: '#F8FAFC',
-            borderRadius: '16px',
-            border: '1px dashed #CBD5E1',
-            color: '#64748B'
-          }}>
-            <p style={{ margin: '0 0 4px', fontWeight: '600' }}>No reviews yet.</p>
-            <p style={{ margin: 0, fontSize: '12.5px' }}>Be the first to rate and review this app!</p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {reviews.map(r => (
-              <div
-                key={r.id}
-                style={{
-                  padding: '16px',
-                  borderRadius: '14px',
-                  border: '1px solid #E2E8F0',
-                  backgroundColor: '#FFFFFF'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      backgroundColor: '#EFF6FF',
-                      border: '1px solid #BFDBFE',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: '700',
-                      fontSize: '12px',
-                      color: '#1D4ED8'
-                    }}>
-                      {r.userAvatar || (r.userName ? r.userName[0].toUpperCase() : 'U')}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '13.5px', fontWeight: '700', color: '#0F172A' }}>
-                        {r.userName}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <div style={{ display: 'flex', gap: '1px' }}>
-                          {[1, 2, 3, 4, 5].map(s => (
-                            <Star
-                              key={s}
-                              size={12}
-                              fill={s <= (r.rating || 5) ? '#F59E0B' : 'none'}
-                              color={s <= (r.rating || 5) ? '#F59E0B' : '#CBD5E1'}
-                            />
-                          ))}
-                        </div>
-                        <span style={{ fontSize: '11px', color: '#94A3B8' }}>• {r.date}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <span style={{
-                    fontSize: '11px',
-                    color: '#16A34A',
-                    backgroundColor: '#DCFCE7',
-                    padding: '2px 8px',
-                    borderRadius: '10px',
-                    fontWeight: '600',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}>
-                    <CheckCircle size={10} /> Verified Install
-                  </span>
+      {total > 0 && (
+        <ul className="review-list">
+          {reviews.map(r => (
+            <li key={r.id} className="review-item">
+              <div className="review-head">
+                <span className="review-avatar" aria-hidden="true">
+                  {(r.userAvatar || r.userName?.[0] || 'U').slice(0, 2).toUpperCase()}
+                </span>
+                <div>
+                  <p className="review-name">{r.userName}</p>
+                  <p className="review-meta">
+                    <Stars value={Math.round(Number(r.rating) || 0)} size={12} />
+                    <span className="sr-only">{r.rating} out of 5 stars, </span>
+                    <time dateTime={r.date}>{formatReviewDate(r.date)}</time>
+                  </p>
                 </div>
-
-                <p style={{ fontSize: '13.5px', color: '#334155', lineHeight: '1.5', margin: 0 }}>
-                  {r.comment}
-                </p>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+              <p className="review-text">{r.comment}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

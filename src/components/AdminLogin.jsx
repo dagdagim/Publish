@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, AlertCircle, Sparkles, ArrowRight } from 'lucide-react';
+import { saveAdminSession } from '../utils/adminApi';
 
 export default function AdminLogin({ onLoginSuccess }) {
   const [email, setEmail] = useState('');
@@ -14,7 +15,7 @@ export default function AdminLogin({ onLoginSuccess }) {
     setLoading(true);
 
     const targetEmail = (customEmail !== undefined ? customEmail : email).trim();
-    const targetPassword = (customPassword !== undefined ? customPassword : password).trim();
+    const targetPassword = customPassword !== undefined ? customPassword : password;
 
     if (!targetEmail || !targetPassword) {
       setError('Please enter your administrator email and password.');
@@ -29,16 +30,17 @@ export default function AdminLogin({ onLoginSuccess }) {
         body: JSON.stringify({ email: targetEmail, password: targetPassword })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || 'Authentication failed');
+        throw new Error(data.error || 'Sign-in failed. Please try again.');
       }
 
-      sessionStorage.setItem('tobiyastudio_admin_session', JSON.stringify({
+      saveAdminSession({
         token: data.token,
         user: data.user,
+        expiresAt: data.expiresAt,
         loginTime: new Date().toISOString()
-      }));
+      });
 
       if (onLoginSuccess) {
         onLoginSuccess(data.user);
@@ -64,7 +66,7 @@ export default function AdminLogin({ onLoginSuccess }) {
         maxWidth: '440px',
         backgroundColor: '#FFFFFF',
         borderRadius: '24px',
-        border: '1px solid #E2E8F0',
+        border: '1px solid #E1E7E2',
         padding: '36px 32px',
         boxShadow: 'var(--shadow-lg)',
         position: 'relative',
@@ -77,7 +79,7 @@ export default function AdminLogin({ onLoginSuccess }) {
           left: 0,
           right: 0,
           height: '5px',
-          background: 'linear-gradient(90deg, #2563EB, #38BDF8, #6366F1)'
+          background: '#0E7A55'
         }} />
 
         {/* Shield Icon & Title */}
@@ -86,20 +88,20 @@ export default function AdminLogin({ onLoginSuccess }) {
             width: '56px',
             height: '56px',
             borderRadius: '16px',
-            backgroundColor: '#EFF6FF',
-            border: '1px solid #BFDBFE',
+            backgroundColor: '#E7F3EC',
+            border: '1px solid #BCDDCB',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 16px',
             boxShadow: 'var(--shadow-xs)'
           }}>
-            <ShieldCheck size={32} color="#2563EB" />
+            <ShieldCheck size={32} color="#0E7A55" />
           </div>
-          <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '6px' }}>
+          <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#16231C', letterSpacing: '-0.02em', marginBottom: '6px' }}>
             Admin Console
           </h1>
-          <p style={{ fontSize: '13.5px', color: '#64748B' }}>
+          <p style={{ fontSize: '13.5px', color: '#5B6B62' }}>
             Authenticate with administrator credentials to manage apps, approve submissions, and monitor platform metrics.
           </p>
         </div>
@@ -126,12 +128,13 @@ export default function AdminLogin({ onLoginSuccess }) {
         <form onSubmit={handleLogin}>
           <div style={{ marginBottom: '18px' }}>
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Mail size={14} color="#64748B" /> Administrator Email
+              <Mail size={14} color="#5B6B62" /> Administrator Email
             </label>
             <input
               type="email"
               className="input-control"
-              placeholder="admin@tobiyastudio.com"
+              placeholder="Admin email"
+              autoComplete="username"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
@@ -141,13 +144,14 @@ export default function AdminLogin({ onLoginSuccess }) {
 
           <div style={{ marginBottom: '22px' }}>
             <label className="input-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Lock size={14} color="#64748B" /> Password
+              <Lock size={14} color="#5B6B62" /> Password
             </label>
             <div style={{ position: 'relative' }}>
               <input
                 type={showPassword ? 'text' : 'password'}
                 className="input-control"
-                placeholder="••••••••"
+                placeholder="Password"
+                autoComplete="current-password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
@@ -157,12 +161,13 @@ export default function AdminLogin({ onLoginSuccess }) {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 style={{
                   position: 'absolute',
                   right: '12px',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#94A3B8',
+                  color: '#8A988F',
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',

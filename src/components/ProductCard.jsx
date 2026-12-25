@@ -1,149 +1,130 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { Star, Download, ExternalLink, Heart } from 'lucide-react';
+import { useAppActions } from '../hooks/useAppActions';
 
+const WISHLIST_KEY = 'tobiyastudio_wishlist';
+
+export function formatCount(num) {
+  if (!num) return null;
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+  return String(num);
+}
+
+export function reviewLabel(count) {
+  return `${count} ${count === 1 ? 'review' : 'reviews'}`;
+}
+
+/**
+ * App card. Tapping anywhere on the card opens the app's page (visitors sign in first).
+ * "Get" downloads the APK straight away; "Open" opens a web app in a new tab.
+ */
 export default function ProductCard({ product }) {
+  const { openApp, getApp } = useAppActions();
   const [isSaved, setIsSaved] = useState(false);
 
   useEffect(() => {
-    checkWishlist();
-    window.addEventListener('wishlist-updated', checkWishlist);
-    return () => window.removeEventListener('wishlist-updated', checkWishlist);
+    const check = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+        setIsSaved(Boolean(product) && list.some(item => item.id === product.id));
+      } catch {
+        setIsSaved(false);
+      }
+    };
+    check();
+    window.addEventListener('wishlist-updated', check);
+    return () => window.removeEventListener('wishlist-updated', check);
   }, [product?.id]);
 
-  const checkWishlist = () => {
-    try {
-      const stored = localStorage.getItem('tobiyastudio_wishlist');
-      if (stored && product) {
-        const list = JSON.parse(stored);
-        setIsSaved(list.some(item => item.id === product.id));
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  if (!product) return null;
 
-  const handleToggleWishlist = (e) => {
-    e.preventDefault();
+  const toggleSaved = (e) => {
     e.stopPropagation();
-    if (!product) return;
-
     try {
-      const stored = localStorage.getItem('tobiyastudio_wishlist');
-      let list = stored ? JSON.parse(stored) : [];
-      if (isSaved) {
-        list = list.filter(item => item.id !== product.id);
-        setIsSaved(false);
-      } else {
-        list.push(product);
-        setIsSaved(true);
-      }
-      localStorage.setItem('tobiyastudio_wishlist', JSON.stringify(list));
+      let list = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+      list = isSaved ? list.filter(item => item.id !== product.id) : [...list, product];
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(list));
+      setIsSaved(!isSaved);
       window.dispatchEvent(new Event('wishlist-updated'));
     } catch (err) {
       console.error(err);
     }
   };
 
-  if (!product) return null;
-
-  const formatDownloads = (num) => {
-    if (!num) return null;
-    if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-    if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
-    return String(num);
-  };
-
-  const formattedDownloads = formatDownloads(product.downloadCount);
+  const isWeb = product.isWebApp || product.platform === 'Web';
+  const downloads = formatCount(product.downloadCount);
+  const hasRating = Number(product.reviewCount) > 0 && Number(product.rating) > 0;
 
   return (
-    <Link
-      to={`/product/${product.slug}`}
-      className="product-card"
+    <article
+      className="app-card"
       id={`product-card-${product.slug}`}
-      style={{ position: 'relative' }}
+      onClick={() => openApp(product)}
     >
-      {/* Wishlist Heart Button */}
-      <button
-        type="button"
-        onClick={handleToggleWishlist}
-        title={isSaved ? 'Remove from Saved' : 'Save to Library'}
-        aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
-        aria-pressed={isSaved}
-        className="card-save-btn"
-        style={{
-          position: 'absolute',
-          top: '12px',
-          right: '12px',
-          width: '28px',
-          height: '28px',
-          borderRadius: '50%',
-          backgroundColor: isSaved ? '#FEF2F2' : 'rgba(255, 255, 255, 0.9)',
-          border: isSaved ? '1px solid #FECACA' : '1px solid #E2E8F0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          color: isSaved ? '#EF4444' : '#94A3B8',
-          boxShadow: 'var(--shadow-xs)',
-          zIndex: 3,
-          transition: 'all 0.15s ease'
-        }}
-      >
-        <Heart size={14} fill={isSaved ? '#EF4444' : 'none'} color={isSaved ? '#EF4444' : '#64748B'} />
-      </button>
-
-      <div className="product-card-top">
-        <div className="product-icon-wrap">
-          <img
-            src={product.icon}
-            alt={`${product.name} icon`}
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.src = '/assets/icons/kpi-tracker.svg';
-            }}
-          />
+      <div className="app-card-head">
+        <img
+          className="app-card-icon"
+          src={product.icon}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width="56"
+          height="56"
+          onError={(e) => { e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
+        />
+        <div className="app-card-titles">
+          <h3 className="app-card-name">
+            <a
+              href={`/product/${product.slug}`}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); openApp(product); }}
+            >
+              {product.name}
+            </a>
+          </h3>
+          <p className="app-card-kind">
+            {product.category}
+            <span className="app-card-platform">{isWeb ? 'Web app' : 'Android'}</span>
+          </p>
         </div>
-        <div className="product-card-info" style={{ paddingRight: '30px' }}>
-          <h3 className="product-card-title">{product.name}</h3>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className="badge badge-gray" style={{ fontSize: '11px', padding: '2px 6px' }}>
-              {product.category}
-            </span>
-            <span className="badge-platform">
-              {product.platform}
-            </span>
-          </div>
-        </div>
+        <button
+          type="button"
+          className={`app-card-save${isSaved ? ' is-saved' : ''}`}
+          onClick={toggleSaved}
+          aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+          aria-pressed={isSaved}
+        >
+          <Heart size={16} fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
       </div>
 
-      <p className="product-card-desc">
-        {product.shortDescription}
-      </p>
+      {product.shortDescription && <p className="app-card-desc">{product.shortDescription}</p>}
 
-      <div className="product-card-meta">
-        <span className="rating-pill">
-          <Star size={13} fill="#F59E0B" color="#F59E0B" />
-          {Number(product.rating || 5.0).toFixed(1)}
-          <span style={{ fontWeight: 500, color: '#B45309' }}>({product.reviewCount || 1})</span>
-        </span>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          {formattedDownloads && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', color: '#64748B', fontWeight: '600' }}>
-              <Download size={12} /> {formattedDownloads}
+      <div className="app-card-foot">
+        <div className="app-card-stats">
+          {hasRating && (
+            <span className="app-card-rating" aria-label={`Rated ${Number(product.rating).toFixed(1)} from ${reviewLabel(product.reviewCount)}`}>
+              <Star size={14} fill="currentColor" aria-hidden="true" />
+              {Number(product.rating).toFixed(1)}
             </span>
           )}
-
-          {product.isWebApp ? (
-            <span className="card-cta">Open <ExternalLink size={12} /></span>
-          ) : (
-            <span className="card-cta">
-              Get{product.fileSize ? <span style={{ fontWeight: 500, opacity: 0.8 }}> · {product.fileSize}</span> : null}
+          {downloads && (
+            <span className="app-card-downloads" aria-label={`${downloads} downloads`}>
+              <Download size={13} aria-hidden="true" /> {downloads}
             </span>
           )}
+          {!hasRating && !downloads && <span className="app-card-new">New</span>}
         </div>
+
+        <button
+          type="button"
+          className="app-card-get"
+          onClick={(e) => { e.stopPropagation(); getApp(product); }}
+          aria-label={isWeb ? `Open ${product.name}` : `Download ${product.name}${product.fileSize ? `, ${product.fileSize}` : ''}`}
+        >
+          {isWeb ? (<>Open <ExternalLink size={14} aria-hidden="true" /></>) : (<>Get{product.fileSize && <span className="app-card-size">{product.fileSize}</span>}</>)}
+        </button>
       </div>
-    </Link>
+    </article>
   );
 }

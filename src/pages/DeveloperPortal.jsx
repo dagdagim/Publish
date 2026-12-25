@@ -29,6 +29,7 @@ import {
 import ProductCard from '../components/ProductCard';
 import UpdateAppSection from '../components/UpdateAppSection';
 import { compressImage } from '../utils/imageCompressor';
+import { adminFetch } from '../utils/adminApi';
 
 export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -222,7 +223,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
     body.append('file', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await adminFetch('/api/upload', {
         method: 'POST',
         body
       });
@@ -384,7 +385,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
         payload.screenshots = await Promise.all(payload.screenshots.map(s => shrinkDataUrl(s, 960)));
       }
 
-      const res = await fetch('/api/products', {
+      const res = await adminFetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -470,13 +471,13 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
       <div style={{ marginBottom: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#2563EB', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#0E7A55', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
               <ShieldCheck size={16} /> {isAdminMode ? 'TobiyaStudio Admin Console • Publishing Suite' : 'TobiyaStudio Developer Console'}
             </div>
-            <h1 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em' }}>
+            <h1 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#16231C', letterSpacing: '-0.02em' }}>
               {formData.name ? formData.name : (isAdminMode ? 'Publish New Application' : 'Create & Publish Application')}
             </h1>
-            <p style={{ fontSize: '14.5px', color: '#64748B', maxWidth: '640px' }}>
+            <p style={{ fontSize: '14.5px', color: '#5B6B62', maxWidth: '640px' }}>
               {isAdminMode
                 ? 'Administrative software publishing pipeline. Enter metadata, upload binary packages, complete policy questionnaires, and roll out to the public store catalog.'
                 : 'Google Play Console publishing pipeline. Fill out store listing details, upload package artifacts, complete policy questionnaires, and roll out to production.'}
@@ -485,22 +486,22 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              backgroundColor: readinessPercent === 100 ? '#DCFCE7' : '#EFF6FF',
-              border: `1px solid ${readinessPercent === 100 ? '#BBF7D0' : '#BFDBFE'}`,
+              backgroundColor: readinessPercent === 100 ? '#DCFCE7' : '#E7F3EC',
+              border: `1px solid ${readinessPercent === 100 ? '#BBF7D0' : '#BCDDCB'}`,
               borderRadius: '12px',
               padding: '8px 16px',
               display: 'flex',
               alignItems: 'center',
               gap: '10px'
             }}>
-              <div style={{ fontSize: '12.5px', fontWeight: '600', color: readinessPercent === 100 ? '#15803D' : '#1D4ED8' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: '600', color: readinessPercent === 100 ? '#15803D' : '#0B6446' }}>
                 Readiness: {readinessPercent}%
               </div>
-              <div style={{ width: '80px', height: '6px', backgroundColor: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+              <div style={{ width: '80px', height: '6px', backgroundColor: '#E1E7E2', borderRadius: '3px', overflow: 'hidden' }}>
                 <div style={{
                   width: `${readinessPercent}%`,
                   height: '100%',
-                  backgroundColor: readinessPercent === 100 ? '#16A34A' : '#2563EB',
+                  backgroundColor: readinessPercent === 100 ? '#16A34A' : '#0E7A55',
                   transition: 'width 0.3s ease'
                 }} />
               </div>
@@ -518,7 +519,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
         display: 'flex',
         gap: '12px',
         marginBottom: '28px',
-        borderBottom: '1px solid #E2E8F0',
+        borderBottom: '1px solid #E1E7E2',
         paddingBottom: '16px',
         flexWrap: 'wrap'
       }}>
@@ -534,9 +535,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
             alignItems: 'center',
             gap: '8px',
             cursor: 'pointer',
-            border: portalMode === 'new' ? '2px solid #2563EB' : '1px solid #CBD5E1',
-            backgroundColor: portalMode === 'new' ? '#EFF6FF' : '#FFFFFF',
-            color: portalMode === 'new' ? '#1D4ED8' : '#475569',
+            border: portalMode === 'new' ? '2px solid #0E7A55' : '1px solid #C8D2CB',
+            backgroundColor: portalMode === 'new' ? '#E7F3EC' : '#FFFFFF',
+            color: portalMode === 'new' ? '#0B6446' : '#4A5C52',
             boxShadow: portalMode === 'new' ? 'var(--shadow-xs)' : 'none',
             transition: 'all 0.15s ease'
           }}
@@ -557,9 +558,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
             alignItems: 'center',
             gap: '8px',
             cursor: 'pointer',
-            border: portalMode === 'update' ? '2px solid #2563EB' : '1px solid #CBD5E1',
-            backgroundColor: portalMode === 'update' ? '#EFF6FF' : '#FFFFFF',
-            color: portalMode === 'update' ? '#1D4ED8' : '#475569',
+            border: portalMode === 'update' ? '2px solid #0E7A55' : '1px solid #C8D2CB',
+            backgroundColor: portalMode === 'update' ? '#E7F3EC' : '#FFFFFF',
+            color: portalMode === 'update' ? '#0B6446' : '#4A5C52',
             boxShadow: portalMode === 'update' ? 'var(--shadow-xs)' : 'none',
             transition: 'all 0.15s ease'
           }}
@@ -608,10 +609,10 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
             Status: Published & Live on TobiyaStudio
           </span>
 
-          <h2 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#0F172A', marginBottom: '10px' }}>
+          <h2 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: '800', color: '#16231C', marginBottom: '10px' }}>
             🎉 {successProduct.name} is Live!
           </h2>
-          <p style={{ color: '#475569', fontSize: '15px', lineHeight: '1.6', marginBottom: '24px' }}>
+          <p style={{ color: '#4A5C52', fontSize: '15px', lineHeight: '1.6', marginBottom: '24px' }}>
             Your application <strong>{successProduct.name}</strong> (v{successProduct.version}{successProduct.fileSize ? `, ${successProduct.fileSize}` : ''}) is now live on TobiyaStudio! Users can discover it in the store catalog and access it immediately.
           </p>
 
@@ -677,7 +678,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
               <span>Store Listing & Graphics</span>
             </button>
 
-            <ChevronRight size={14} color="#CBD5E1" />
+            <ChevronRight size={14} color="#C8D2CB" />
 
             <button
               onClick={() => setCurrentStep(2)}
@@ -687,7 +688,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
               <span>{isWebOnly ? 'Web Deployment & URL' : 'App Releases & Package'}</span>
             </button>
 
-            <ChevronRight size={14} color="#CBD5E1" />
+            <ChevronRight size={14} color="#C8D2CB" />
 
             <button
               onClick={() => setCurrentStep(3)}
@@ -697,7 +698,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
               <span>Policy & Questionnaires</span>
             </button>
 
-            <ChevronRight size={14} color="#CBD5E1" />
+            <ChevronRight size={14} color="#C8D2CB" />
 
             <button
               onClick={() => setCurrentStep(4)}
@@ -721,9 +722,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <FileCode size={18} color="#2563EB" /> 1. App Details
+                        <FileCode size={18} color="#0E7A55" /> 1. App Details
                       </div>
-                      <span style={{ fontSize: '12px', color: '#64748B' }}>Standard Play Store listing specifications</span>
+                      <span style={{ fontSize: '12px', color: '#5B6B62' }}>Standard Play Store listing specifications</span>
                     </div>
 
                     <div style={{ marginBottom: '18px' }}>
@@ -821,9 +822,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <ImageIcon size={18} color="#2563EB" /> 2. App Icon & Feature Graphic
+                        <ImageIcon size={18} color="#0E7A55" /> 2. App Icon & Feature Graphic
                       </div>
-                      <span style={{ fontSize: '12px', color: '#64748B' }}>512x512 logo & 1024x500 promo banner</span>
+                      <span style={{ fontSize: '12px', color: '#5B6B62' }}>512x512 logo & 1024x500 promo banner</span>
                     </div>
 
                     {/* App Icon / Logo Section */}
@@ -836,8 +837,8 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           height: '76px',
                           borderRadius: '22%',
                           overflow: 'hidden',
-                          border: formData.icon ? '2px solid #E2E8F0' : '2px dashed #CBD5E1',
-                          backgroundColor: '#F8FAFC',
+                          border: formData.icon ? '2px solid #E1E7E2' : '2px dashed #C8D2CB',
+                          backgroundColor: '#F5F7F4',
                           boxShadow: 'var(--shadow-sm)',
                           flexShrink: 0,
                           display: 'flex',
@@ -847,7 +848,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           {formData.icon ? (
                             <img src={formData.icon} alt="App Icon" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           ) : (
-                            <ImageIcon size={30} color="#94A3B8" />
+                            <ImageIcon size={30} color="#8A988F" />
                           )}
                         </div>
 
@@ -868,13 +869,13 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           >
                             <Upload size={14} /> {uploadingIcon ? 'Uploading Icon...' : formData.icon ? 'Change 512x512 Icon' : 'Upload 512x512 Icon'}
                           </button>
-                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>
+                          <div style={{ fontSize: '11.5px', color: '#5B6B62' }}>
                             Supported: PNG (32-bit with alpha), SVG, WebP. Displayed in Play Store search and device homescreen.
                           </div>
 
                           {/* Quick Presets */}
                           <div style={{ display: 'flex', gap: '8px', marginTop: '10px', alignItems: 'center' }}>
-                            <span style={{ fontSize: '11px', color: '#94A3B8' }}>Or choose preset icon:</span>
+                            <span style={{ fontSize: '11px', color: '#8A988F' }}>Or choose preset icon:</span>
                             {['/assets/icons/kpi-tracker.svg', '/assets/icons/football-quiz.svg', '/assets/icons/agribusiness.svg', '/assets/icons/fitness.svg', '/assets/icons/media-player.svg'].map(iconPath => (
                               <img
                                 key={iconPath}
@@ -886,7 +887,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                                   height: '28px',
                                   borderRadius: '6px',
                                   cursor: 'pointer',
-                                  border: formData.icon === iconPath ? '2px solid #2563EB' : '1px solid #E2E8F0'
+                                  border: formData.icon === iconPath ? '2px solid #0E7A55' : '1px solid #E1E7E2'
                                 }}
                               />
                             ))}
@@ -903,8 +904,8 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         height: '140px',
                         borderRadius: '12px',
                         overflow: 'hidden',
-                        backgroundColor: formData.coverImage ? '#0F172A' : '#F8FAFC',
-                        border: formData.coverImage ? '1px solid #CBD5E1' : '2px dashed #CBD5E1',
+                        backgroundColor: formData.coverImage ? '#16231C' : '#F5F7F4',
+                        border: formData.coverImage ? '1px solid #C8D2CB' : '2px dashed #C8D2CB',
                         marginBottom: '10px',
                         position: 'relative',
                         display: 'flex',
@@ -914,9 +915,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         {formData.coverImage ? (
                           <img src={formData.coverImage} alt="Banner Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                         ) : (
-                          <div style={{ textAlign: 'center', color: '#94A3B8' }}>
+                          <div style={{ textAlign: 'center', color: '#8A988F' }}>
                             <ImageIcon size={32} style={{ marginBottom: '6px' }} />
-                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#475569' }}>No Feature Graphic Uploaded</div>
+                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#4A5C52' }}>No Feature Graphic Uploaded</div>
                             <div style={{ fontSize: '11.5px' }}>Recommended: 1024 × 500 px PNG or JPG</div>
                           </div>
                         )}
@@ -939,7 +940,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           </button>
                         </div>
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#64748B' }}>
+                      <div style={{ fontSize: '11.5px', color: '#5B6B62' }}>
                         Promo graphic required for Play Store spotlight, editorial banners, and store listing header.
                       </div>
                     </div>
@@ -949,29 +950,29 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Smartphone size={18} color="#2563EB" /> 3. Phone Screenshots ({formData.screenshots.length}/8)
+                        <Smartphone size={18} color="#0E7A55" /> 3. Phone Screenshots ({formData.screenshots.length}/8)
                       </div>
-                      <span style={{ fontSize: '12px', color: '#64748B' }}>Minimum 2 screenshots required</span>
+                      <span style={{ fontSize: '12px', color: '#5B6B62' }}>Minimum 2 screenshots required</span>
                     </div>
 
                     {formData.screenshots.length === 0 ? (
                       <div
                         onClick={() => screenshotInputRef.current?.click()}
                         style={{
-                          border: '2px dashed #CBD5E1',
+                          border: '2px dashed #C8D2CB',
                           borderRadius: '14px',
                           padding: '36px 20px',
                           textAlign: 'center',
-                          backgroundColor: '#F8FAFC',
+                          backgroundColor: '#F5F7F4',
                           cursor: 'pointer',
                           marginBottom: '16px'
                         }}
                       >
-                        <Smartphone size={36} color="#94A3B8" style={{ marginBottom: '10px' }} />
-                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                        <Smartphone size={36} color="#8A988F" style={{ marginBottom: '10px' }} />
+                        <div style={{ fontSize: '14px', fontWeight: '700', color: '#16231C', marginBottom: '4px' }}>
                           No Screenshots Added Yet
                         </div>
-                        <div style={{ fontSize: '12.5px', color: '#64748B', maxWidth: '380px', margin: '0 auto 12px' }}>
+                        <div style={{ fontSize: '12.5px', color: '#5B6B62', maxWidth: '380px', margin: '0 auto 12px' }}>
                           Upload at least 2 mobile screenshots showing your app's main screens and features (PNG, JPG, WebP).
                         </div>
                         <button
@@ -998,7 +999,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                               position: 'absolute',
                               bottom: '6px',
                               left: '6px',
-                              backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                              backgroundColor: 'rgba(22, 35, 28, 0.75)',
                               color: '#FFFFFF',
                               fontSize: '10px',
                               fontWeight: '700',
@@ -1025,7 +1026,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             style={{
                               width: '110px',
                               height: '195px',
-                              border: '2px dashed #CBD5E1',
+                              border: '2px dashed #C8D2CB',
                               borderRadius: '12px',
                               display: 'flex',
                               flexDirection: 'column',
@@ -1033,12 +1034,12 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                               justifyContent: 'center',
                               gap: '8px',
                               cursor: 'pointer',
-                              backgroundColor: '#F8FAFC',
+                              backgroundColor: '#F5F7F4',
                               flexShrink: 0
                             }}
                           >
-                            <Plus size={20} color="#64748B" />
-                            <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748B', textAlign: 'center', padding: '0 8px' }}>
+                            <Plus size={20} color="#5B6B62" />
+                            <span style={{ fontSize: '11px', fontWeight: '600', color: '#5B6B62', textAlign: 'center', padding: '0 8px' }}>
                               {uploadingScreenshots ? 'Uploading...' : 'Add Screenshot'}
                             </span>
                           </div>
@@ -1072,9 +1073,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Sparkles size={18} color="#2563EB" /> 4. Tags & Highlight Features
+                        <Sparkles size={18} color="#0E7A55" /> 4. Tags & Highlight Features
                       </div>
-                      <span style={{ fontSize: '12px', color: '#64748B' }}>Search keywords and key selling points</span>
+                      <span style={{ fontSize: '12px', color: '#5B6B62' }}>Search keywords and key selling points</span>
                     </div>
 
                     <div style={{ marginBottom: '20px' }}>
@@ -1112,7 +1113,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                       </div>
 
                       {formData.features.length === 0 ? (
-                        <div style={{ fontSize: '12.5px', color: '#94A3B8', fontStyle: 'italic', padding: '6px 0' }}>
+                        <div style={{ fontSize: '12.5px', color: '#8A988F', fontStyle: 'italic', padding: '6px 0' }}>
                           No highlights added yet. Add bullet points showcasing what makes your app special.
                         </div>
                       ) : (
@@ -1124,8 +1125,8 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
-                                backgroundColor: '#F8FAFC',
-                                border: '1px solid #E2E8F0',
+                                backgroundColor: '#F5F7F4',
+                                border: '1px solid #E1E7E2',
                                 padding: '8px 14px',
                                 borderRadius: '8px',
                                 fontSize: '13px'
@@ -1174,14 +1175,14 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                     <div className="console-card">
                       <div className="console-card-header">
                         <div className="console-card-title">
-                          <Globe size={18} color="#2563EB" /> 1. Web Application Deployment & Live URL
+                          <Globe size={18} color="#0E7A55" /> 1. Web Application Deployment & Live URL
                         </div>
                         <span className="badge badge-accent" style={{ fontSize: '11px' }}>
                           Cloud Hosted Web App
                         </span>
                       </div>
 
-                      <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '18px' }}>
+                      <p style={{ fontSize: '13.5px', color: '#5B6B62', marginBottom: '18px' }}>
                         Provide your live production Web App URL. Visitors on TobiyaStudio can launch or install your web app directly into their browser with zero download friction.
                       </p>
 
@@ -1212,7 +1213,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             </a>
                           )}
                         </div>
-                        <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+                        <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                           Enter the full HTTPS URL where your web app is hosted (e.g. Vercel, Netlify, Cloudflare, or custom domain).
                         </div>
                       </div>
@@ -1262,7 +1263,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             ) : (
                               <AlertCircle size={18} color="#D97706" />
                             )}
-                            <span style={{ fontWeight: '700', fontSize: '14px', color: '#0F172A' }}>
+                            <span style={{ fontWeight: '700', fontSize: '14px', color: '#16231C' }}>
                               Web Deployment Specifications
                             </span>
                           </div>
@@ -1272,19 +1273,19 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         </div>
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '14px', paddingTop: '10px' }}>
-                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Distribution Type</div>
-                            <div style={{ fontSize: '16px', fontWeight: '800', color: '#2563EB' }}>
+                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                            <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Distribution Type</div>
+                            <div style={{ fontSize: '16px', fontWeight: '800', color: '#0E7A55' }}>
                               Cloud Hosted
                             </div>
-                            <div style={{ fontSize: '10px', color: '#94A3B8' }}>
+                            <div style={{ fontSize: '10px', color: '#8A988F' }}>
                               Instant Browser Launch
                             </div>
                           </div>
 
-                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Release Version</div>
-                            <div style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A' }}>
+                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                            <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Release Version</div>
+                            <div style={{ fontSize: '16px', fontWeight: '700', color: '#16231C' }}>
                               v{formData.version || '1.0.0'}
                             </div>
                             <div style={{ fontSize: '10px', color: '#16A34A' }}>
@@ -1292,9 +1293,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             </div>
                           </div>
 
-                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Compatibility</div>
-                            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
+                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                            <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Compatibility</div>
+                            <div style={{ fontSize: '13px', fontWeight: '700', color: '#16231C' }}>
                               Chrome, Safari, Edge
                             </div>
                             <div style={{ fontSize: '10px', color: '#16A34A' }}>
@@ -1302,12 +1303,12 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             </div>
                           </div>
 
-                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                            <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Security Protocol</div>
+                          <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                            <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Security Protocol</div>
                             <div style={{ fontSize: '13px', fontWeight: '700', color: '#16A34A' }}>
                               HTTPS / TLS
                             </div>
-                            <div style={{ fontSize: '10px', color: '#64748B' }}>
+                            <div style={{ fontSize: '10px', color: '#5B6B62' }}>
                               Zero Local Storage Footprint
                             </div>
                           </div>
@@ -1321,12 +1322,12 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                     <div className="console-card">
                       <div className="console-card-header">
                         <div className="console-card-title">
-                          <Upload size={18} color="#2563EB" /> {isHybrid ? '2. Upload Android APK Package' : '1. Upload App Bundle or APK'}
+                          <Upload size={18} color="#0E7A55" /> {isHybrid ? '2. Upload Android APK Package' : '1. Upload App Bundle or APK'}
                         </div>
-                        <span style={{ fontSize: '12px', color: '#64748B' }}>Automatic app size calculation & artifact verification</span>
+                        <span style={{ fontSize: '12px', color: '#5B6B62' }}>Automatic app size calculation & artifact verification</span>
                       </div>
 
-                      <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '18px' }}>
+                      <p style={{ fontSize: '13.5px', color: '#5B6B62', marginBottom: '18px' }}>
                         Drop your compiled Android package (<strong>.apk</strong>, <strong>.aab</strong>, or <strong>.zip</strong>). TobiyaStudio will automatically inspect and calculate the exact file size, version name, and package ID.
                       </p>
 
@@ -1357,21 +1358,21 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           width: '48px',
                           height: '48px',
                           borderRadius: '50%',
-                          backgroundColor: '#EFF6FF',
+                          backgroundColor: '#E7F3EC',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           marginBottom: '12px'
                         }}>
-                          <Upload size={22} color="#2563EB" />
+                          <Upload size={22} color="#0E7A55" />
                         </div>
-                        <div style={{ fontSize: '15px', fontWeight: '700', color: '#0F172A', marginBottom: '4px' }}>
+                        <div style={{ fontSize: '15px', fontWeight: '700', color: '#16231C', marginBottom: '4px' }}>
                           {uploadingApk ? 'Analyzing & Measuring App Package...' : uploadedApkFile ? `Package Inspected: ${uploadedApkFile.name}` : 'Drag and drop your APK / App Bundle here'}
                         </div>
-                        <div style={{ fontSize: '12.5px', color: '#64748B' }}>
-                          or <span style={{ color: '#2563EB', fontWeight: '600' }}>browse files</span> from your computer
+                        <div style={{ fontSize: '12.5px', color: '#5B6B62' }}>
+                          or <span style={{ color: '#0E7A55', fontWeight: '600' }}>browse files</span> from your computer
                         </div>
-                        <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '6px' }}>
+                        <div style={{ fontSize: '11px', color: '#8A988F', marginTop: '6px' }}>
                           Supports APK, AAB, ZIP up to 500 MB
                         </div>
                       </div>
@@ -1391,7 +1392,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             ) : (
                               <AlertCircle size={18} color="#D97706" />
                             )}
-                            <span style={{ fontWeight: '700', fontSize: '14px', color: '#0F172A' }}>
+                            <span style={{ fontWeight: '700', fontSize: '14px', color: '#16231C' }}>
                               Package Artifact Specifications
                             </span>
                           </div>
@@ -1402,36 +1403,36 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
                         {formData.fileSize ? (
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: '14px', paddingTop: '8px' }}>
-                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>App File Size</div>
-                              <div style={{ fontSize: '18px', fontWeight: '800', color: '#2563EB' }}>
+                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                              <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>App File Size</div>
+                              <div style={{ fontSize: '18px', fontWeight: '800', color: '#0E7A55' }}>
                                 {formData.fileSize}
                               </div>
-                              <div style={{ fontSize: '10px', color: '#94A3B8' }}>
+                              <div style={{ fontSize: '10px', color: '#8A988F' }}>
                                 {formData.fileSizeBytes ? `${formData.fileSizeBytes.toLocaleString()} bytes` : 'Calculated'}
                               </div>
                             </div>
 
-                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Release Version</div>
-                              <div style={{ fontSize: '16px', fontWeight: '700', color: '#0F172A' }}>
+                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                              <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Release Version</div>
+                              <div style={{ fontSize: '16px', fontWeight: '700', color: '#16231C' }}>
                                 v{formData.version}
                               </div>
-                              <div style={{ fontSize: '10px', color: '#94A3B8' }}>
+                              <div style={{ fontSize: '10px', color: '#8A988F' }}>
                                 Code: {formData.versionCode}
                               </div>
                             </div>
 
-                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Package ID</div>
-                              <div style={{ fontSize: '12px', fontWeight: '600', color: '#0F172A', wordBreak: 'break-all' }}>
+                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                              <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Package ID</div>
+                              <div style={{ fontSize: '12px', fontWeight: '600', color: '#16231C', wordBreak: 'break-all' }}>
                                 {formData.packageId || 'com.tobiyastudio.app'}
                               </div>
                             </div>
 
-                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                              <div style={{ fontSize: '11px', color: '#64748B', marginBottom: '2px' }}>Target Architecture</div>
-                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A' }}>
+                            <div style={{ backgroundColor: '#FFFFFF', padding: '12px', borderRadius: '8px', border: '1px solid #E1E7E2' }}>
+                              <div style={{ fontSize: '11px', color: '#5B6B62', marginBottom: '2px' }}>Target Architecture</div>
+                              <div style={{ fontSize: '13px', fontWeight: '700', color: '#16231C' }}>
                                 arm64-v8a, x86_64
                               </div>
                               <div style={{ fontSize: '10px', color: '#16A34A' }}>
@@ -1440,7 +1441,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                             </div>
                           </div>
                         ) : (
-                          <div style={{ padding: '20px 14px', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                          <div style={{ padding: '20px 14px', textAlign: 'center', color: '#5B6B62', fontSize: '13px' }}>
                             Upload an APK or AAB bundle above to measure and inspect your app package specifications.
                           </div>
                         )}
@@ -1452,7 +1453,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Layers size={18} color="#2563EB" /> {isWebOnly ? '2. Release Track & Rollout Notes' : isHybrid ? '3. Release Track & Rollout Notes' : '2. Release Track & Rollout Notes'}
+                        <Layers size={18} color="#0E7A55" /> {isWebOnly ? '2. Release Track & Rollout Notes' : isHybrid ? '3. Release Track & Rollout Notes' : '2. Release Track & Rollout Notes'}
                       </div>
                     </div>
 
@@ -1507,7 +1508,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                           value={formData.apkUrl || ''}
                           onChange={handleChange}
                         />
-                        <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+                        <div style={{ fontSize: '11.5px', color: '#5B6B62', marginTop: '4px' }}>
                           For Vercel hosting: Host APK builds &gt; 4.5 MB on <strong>GitHub Releases</strong> (free up to 2 GB) or Google Drive, then paste the direct download URL here.
                         </div>
                       </div>
@@ -1546,12 +1547,12 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Lock size={18} color="#2563EB" /> 1. Privacy Policy Declaration
+                        <Lock size={18} color="#0E7A55" /> 1. Privacy Policy Declaration
                       </div>
                       <span className="badge badge-accent" style={{ fontSize: '11px' }}>Mandatory</span>
                     </div>
 
-                    <p style={{ fontSize: '13px', color: '#64748B', marginBottom: '14px' }}>
+                    <p style={{ fontSize: '13px', color: '#5B6B62', marginBottom: '14px' }}>
                       Google Play Store policy requires all developers to submit a valid public privacy policy URL explaining how user data is collected and protected.
                     </p>
 
@@ -1573,11 +1574,11 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Radio size={18} color="#2563EB" /> 2. Advertising Declaration
+                        <Radio size={18} color="#0E7A55" /> 2. Advertising Declaration
                       </div>
                     </div>
 
-                    <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '10px' }}>
+                    <p style={{ fontSize: '13.5px', color: '#4A5C52', marginBottom: '10px' }}>
                       Does your application display advertising or incorporate third-party ad SDKs (e.g. AdMob, Unity Ads)?
                     </p>
 
@@ -1608,10 +1609,10 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <ShieldCheck size={18} color="#2563EB" /> 3. IARC Content Rating Questionnaire
+                        <ShieldCheck size={18} color="#0E7A55" /> 3. IARC Content Rating Questionnaire
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '12px', color: '#64748B' }}>Result:</span>
+                        <span style={{ fontSize: '12px', color: '#5B6B62' }}>Result:</span>
                         <span style={{
                           backgroundColor: calculatedRating.color,
                           color: '#FFFFFF',
@@ -1627,7 +1628,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
                     {/* Question 1: Violence */}
                     <div className="console-question-item">
-                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#0F172A', marginBottom: '6px' }}>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#16231C', marginBottom: '6px' }}>
                         a. Does the app contain violence or depictions of physical conflict?
                       </div>
                       <div className="console-radio-group">
@@ -1654,7 +1655,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
                     {/* Question 2: Sexual Material */}
                     <div className="console-question-item">
-                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#0F172A', marginBottom: '6px' }}>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#16231C', marginBottom: '6px' }}>
                         b. Does the app contain nudity, erotic themes, or sexual references?
                       </div>
                       <div className="console-radio-group">
@@ -1681,7 +1682,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
                     {/* Question 3: User Interaction & Messaging */}
                     <div className="console-question-item">
-                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#0F172A', marginBottom: '6px' }}>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#16231C', marginBottom: '6px' }}>
                         c. Does the app enable unmoderated user-to-user chat or location sharing?
                       </div>
                       <div className="console-radio-group">
@@ -1710,11 +1711,11 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   <div className="console-card">
                     <div className="console-card-header">
                       <div className="console-card-title">
-                        <Lock size={18} color="#2563EB" /> 4. Data Safety Declarations
+                        <Lock size={18} color="#0E7A55" /> 4. Data Safety Declarations
                       </div>
                     </div>
 
-                    <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '14px' }}>
+                    <p style={{ fontSize: '13.5px', color: '#4A5C52', marginBottom: '14px' }}>
                       Google Play Data Safety informs users how their personal data is treated before downloading.
                     </p>
 
@@ -1745,7 +1746,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                     </div>
 
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '700', color: '#16231C', marginBottom: '8px' }}>
                         Data types collected or processed:
                       </div>
                       <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '10px' }}>
@@ -1759,7 +1760,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                         ].map(type => {
                           const isChecked = formData.dataSafety.collectedTypes.includes(type);
                           return (
-                            <label key={type} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: '#334155' }}>
+                            <label key={type} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: '#34453C' }}>
                               <input
                                 type="checkbox"
                                 checked={isChecked}
@@ -1861,43 +1862,43 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                     </div>
 
                     {/* Summary Card */}
-                    <div style={{ backgroundColor: '#F8FAFC', padding: '20px', borderRadius: '12px', border: '1px solid #E2E8F0', marginBottom: '24px' }}>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#0F172A', marginBottom: '12px' }}>
+                    <div style={{ backgroundColor: '#F5F7F4', padding: '20px', borderRadius: '12px', border: '1px solid #E1E7E2', marginBottom: '24px' }}>
+                      <div style={{ fontSize: '14px', fontWeight: '700', color: '#16231C', marginBottom: '12px' }}>
                         Release Deployment Overview
                       </div>
 
                       <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '12px', fontSize: '13px' }}>
                         <div>
-                          <span style={{ color: '#64748B' }}>App Title: </span>
-                          <strong style={{ color: '#0F172A' }}>{formData.name || 'Untitled'}</strong>
+                          <span style={{ color: '#5B6B62' }}>App Title: </span>
+                          <strong style={{ color: '#16231C' }}>{formData.name || 'Untitled'}</strong>
                         </div>
                         <div>
-                          <span style={{ color: '#64748B' }}>Category: </span>
-                          <strong style={{ color: '#0F172A' }}>{formData.category}</strong>
+                          <span style={{ color: '#5B6B62' }}>Category: </span>
+                          <strong style={{ color: '#16231C' }}>{formData.category}</strong>
                         </div>
                         <div>
-                          <span style={{ color: '#64748B' }}>Platform: </span>
-                          <strong style={{ color: '#0F172A' }}>{formData.platform}</strong>
+                          <span style={{ color: '#5B6B62' }}>Platform: </span>
+                          <strong style={{ color: '#16231C' }}>{formData.platform}</strong>
                         </div>
                         <div>
-                          <span style={{ color: '#64748B' }}>{isWebOnly ? 'Deployment Type: ' : 'Artifact Size: '}</span>
-                          <strong style={{ color: '#2563EB' }}>{isWebOnly ? 'Web App (Cloud Hosted)' : (formData.fileSize || 'Pending')}</strong>
+                          <span style={{ color: '#5B6B62' }}>{isWebOnly ? 'Deployment Type: ' : 'Artifact Size: '}</span>
+                          <strong style={{ color: '#0E7A55' }}>{isWebOnly ? 'Web App (Cloud Hosted)' : (formData.fileSize || 'Pending')}</strong>
                         </div>
                         {formData.webUrl && (
                           <div style={{ gridColumn: 'span 2' }}>
-                            <span style={{ color: '#64748B' }}>Live Web URL: </span>
-                            <a href={formData.webUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', fontWeight: '600', wordBreak: 'break-all' }}>
+                            <span style={{ color: '#5B6B62' }}>Live Web URL: </span>
+                            <a href={formData.webUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0E7A55', fontWeight: '600', wordBreak: 'break-all' }}>
                               {formData.webUrl} ↗
                             </a>
                           </div>
                         )}
                         <div>
-                          <span style={{ color: '#64748B' }}>Version: </span>
-                          <strong style={{ color: '#0F172A' }}>v{formData.version}</strong>
+                          <span style={{ color: '#5B6B62' }}>Version: </span>
+                          <strong style={{ color: '#16231C' }}>v{formData.version}</strong>
                         </div>
                         <div>
-                          <span style={{ color: '#64748B' }}>Release Track: </span>
-                          <strong style={{ color: '#0F172A' }}>{formData.track}</strong>
+                          <span style={{ color: '#5B6B62' }}>Release Track: </span>
+                          <strong style={{ color: '#16231C' }}>{formData.track}</strong>
                         </div>
                       </div>
                     </div>
@@ -1943,7 +1944,7 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
 
             {/* RIGHT COLUMN: STICKY LIVE PLAY STORE CARD & DEVICE PREVIEW */}
             <div style={{ position: 'sticky', top: '90px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '700', color: '#475569', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '700', color: '#4A5C52', marginBottom: '12px' }}>
                 <Eye size={16} /> Live Play Store Card Preview
               </div>
 
@@ -1955,17 +1956,17 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
               {/* Live Device Screenshot Frame */}
               <div style={{
                 backgroundColor: '#FFFFFF',
-                border: '1px solid #E2E8F0',
+                border: '1px solid #E1E7E2',
                 borderRadius: '20px',
                 padding: '20px',
                 boxShadow: 'var(--shadow-xs)',
                 maxWidth: '340px'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {isWebOnly ? <Globe size={15} color="#2563EB" /> : <Smartphone size={15} color="#2563EB" />} {isWebOnly ? 'Web App Viewport' : 'Device Frame'}
+                  <div style={{ fontSize: '13px', fontWeight: '700', color: '#16231C', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {isWebOnly ? <Globe size={15} color="#0E7A55" /> : <Smartphone size={15} color="#0E7A55" />} {isWebOnly ? 'Web App Viewport' : 'Device Frame'}
                   </div>
-                  <span style={{ fontSize: '11px', color: '#64748B' }}>
+                  <span style={{ fontSize: '11px', color: '#5B6B62' }}>
                     {isWebOnly ? 'Cloud Hosted Web' : (formData.fileSize || 'Responsive')}
                   </span>
                 </div>
@@ -1976,9 +1977,9 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                   height: '360px',
                   borderRadius: '24px',
                   overflow: 'hidden',
-                  border: '4px solid #1E293B',
+                  border: '4px solid #22322A',
                   boxShadow: 'var(--shadow-md)',
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#16231C',
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
@@ -1991,19 +1992,19 @@ export default function DeveloperPortal({ isAdminMode = false, onPublished }) {
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
-                    <div style={{ textAlign: 'center', padding: '20px', color: '#94A3B8' }}>
+                    <div style={{ textAlign: 'center', padding: '20px', color: '#8A988F' }}>
                       <Smartphone size={40} style={{ marginBottom: '10px' }} />
-                      <div style={{ fontSize: '13px', fontWeight: '600', color: '#E2E8F0', marginBottom: '4px' }}>
+                      <div style={{ fontSize: '13px', fontWeight: '600', color: '#E1E7E2', marginBottom: '4px' }}>
                         Screen Mockup
                       </div>
-                      <div style={{ fontSize: '11.5px', color: '#64748B' }}>
+                      <div style={{ fontSize: '11.5px', color: '#5B6B62' }}>
                         Upload screenshots in Step 1 to preview your app here
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div style={{ marginTop: '12px', fontSize: '11.5px', color: '#64748B', textAlign: 'center' }}>
+                <div style={{ marginTop: '12px', fontSize: '11.5px', color: '#5B6B62', textAlign: 'center' }}>
                   Previewing primary screenshot in responsive viewport
                 </div>
               </div>
