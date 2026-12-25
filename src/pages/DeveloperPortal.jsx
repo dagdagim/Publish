@@ -23,7 +23,8 @@ import {
   ExternalLink,
   ChevronRight,
   Clock,
-  RefreshCw
+  RefreshCw,
+  Download
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import UpdateAppSection from '../components/UpdateAppSection';

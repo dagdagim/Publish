@@ -834,7 +834,7 @@ app.post('/api/products/:id/releases', async (req, res) => {
   product.fileSize = newVersion.fileSize;
   product.releaseNotes = releaseNotes;
   if (apkUrl) product.apkUrl = apkUrl;
-  if (name) product.name = name;
+  if (typeof name === 'string' && name.trim()) product.name = name.trim().slice(0, 80);
   if (shortDescription) product.shortDescription = shortDescription;
   if (description) product.description = description;
   if (category) product.category = category;

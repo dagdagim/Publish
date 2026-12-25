@@ -18,6 +18,17 @@ import {
 } from 'lucide-react';
 import { compressImage } from '../utils/imageCompressor';
 
+const linkButtonStyle = {
+  background: 'none',
+  border: 'none',
+  padding: '0 2px',
+  color: '#2563EB',
+  fontSize: '12.5px',
+  fontWeight: 700,
+  cursor: 'pointer',
+  textDecoration: 'underline'
+};
+
 export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
   const [apps, setApps] = useState([]);
   const [loadingApps, setLoadingApps] = useState(true);
@@ -161,6 +172,11 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
   // 2. Icon Upload (Auto-compressed to 512x512)
   const handleIconUpload = async (file) => {
     if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setError('The app icon must be an image (PNG, JPG or WebP).');
+      return;
+    }
+    setError(null);
     setUploadingIcon(true);
 
     try {
@@ -179,6 +195,11 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
   // 3. Banner Upload (Auto-compressed to 1024x500)
   const handleBannerUpload = async (file) => {
     if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      setError('The banner must be an image (PNG, JPG or WebP).');
+      return;
+    }
+    setError(null);
     setUploadingBanner(true);
 
     try {
@@ -224,6 +245,10 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
       setError('Please specify a version name (e.g. 1.3.0)');
       return;
     }
+    if (!updateForm.name.trim()) {
+      setError('Please enter an app name.');
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -235,7 +260,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
         fileSize: updateForm.fileSize || selectedApp.fileSize || '25 MB',
         releaseNotes: updateForm.releaseNotes || 'Routine maintenance, performance improvements, and security enhancements.',
         apkUrl: updateForm.apkUrl || selectedApp.apkUrl,
-        name: updateForm.name || selectedApp.name,
+        name: updateForm.name.trim() || selectedApp.name,
         shortDescription: updateForm.shortDescription || selectedApp.shortDescription,
         description: updateForm.description || selectedApp.description,
         category: updateForm.category || selectedApp.category,
@@ -276,6 +301,12 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
       setSubmitting(false);
     }
   };
+
+  // What changed in the app's name, icon and banner compared with the live listing
+  const nameChanged = Boolean(selectedApp) && updateForm.name.trim() !== (selectedApp.name || '');
+  const iconChanged = Boolean(selectedApp) && Boolean(updateForm.icon) && updateForm.icon !== (selectedApp.icon || '');
+  const bannerChanged = Boolean(selectedApp) && Boolean(updateForm.coverImage) && updateForm.coverImage !== (selectedApp.coverImage || '');
+  const identityChangeCount = [nameChanged, iconChanged, bannerChanged].filter(Boolean).length;
 
   // Filter apps list
   const filteredApps = apps.filter(a => {
@@ -618,17 +649,182 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
             </div>
           </div>
 
-          {/* Section 3: Optional Store Listing Updates */}
+          {/* Section 3: App Name, Icon & Banner */}
+          <div className="console-card">
+            <div className="console-card-header">
+              <div className="console-card-title">
+                <ImageIcon size={18} color="#2563EB" /> 3. App Name, Icon & Banner
+              </div>
+              <span className={`badge ${identityChangeCount ? 'badge-accent' : 'badge-platform'}`} style={{ fontSize: '11px' }}>
+                {identityChangeCount ? `${identityChangeCount} change${identityChangeCount > 1 ? 's' : ''}` : 'No changes'}
+              </span>
+            </div>
+
+            <p style={{ fontSize: '13.5px', color: '#64748B', marginBottom: '18px' }}>
+              Rename the app or replace its icon and banner. Changes go live with this version.
+            </p>
+
+            {/* App name */}
+            <div style={{ marginBottom: '20px' }}>
+              <label className="input-label" htmlFor="update-app-name">App Name *</label>
+              <input
+                id="update-app-name"
+                type="text"
+                maxLength={60}
+                value={updateForm.name}
+                onChange={(e) => setUpdateForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="e.g. Nati Lotto"
+                className="input-control"
+                aria-invalid={!updateForm.name.trim()}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
+                <span>
+                  {!updateForm.name.trim()
+                    ? <span style={{ color: '#DC2626', fontWeight: 600 }}>The app name can't be empty.</span>
+                    : nameChanged
+                      ? <>Was: <strong style={{ color: '#0F172A' }}>{selectedApp.name}</strong> · <button type="button" onClick={() => setUpdateForm(prev => ({ ...prev, name: selectedApp.name || '' }))} style={linkButtonStyle}>Undo</button></>
+                      : 'The app keeps its current link when renamed.'}
+                </span>
+                <span>{updateForm.name.length}/60</span>
+              </div>
+            </div>
+
+            <input
+              type="file"
+              ref={iconInputRef}
+              accept="image/png,image/jpeg,image/webp"
+              style={{ display: 'none' }}
+              onChange={(e) => { handleIconUpload(e.target.files[0]); e.target.value = ''; }}
+            />
+            <input
+              type="file"
+              ref={bannerInputRef}
+              accept="image/png,image/jpeg,image/webp"
+              style={{ display: 'none' }}
+              onChange={(e) => { handleBannerUpload(e.target.files[0]); e.target.value = ''; }}
+            />
+
+            <div className="r-grid r-collapse-sm" style={{ '--cols': '180px 1fr', gap: '20px', alignItems: 'start' }}>
+              {/* App icon */}
+              <div>
+                <span className="input-label">App Icon</span>
+                <button
+                  type="button"
+                  onClick={() => iconInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => { e.preventDefault(); handleIconUpload(e.dataTransfer.files?.[0]); }}
+                  aria-label="Change app icon"
+                  style={{
+                    width: '112px',
+                    height: '112px',
+                    borderRadius: '24px',
+                    border: iconChanged ? '2px solid #2563EB' : '1px solid #CBD5E1',
+                    backgroundColor: '#F8FAFC',
+                    padding: 0,
+                    overflow: 'hidden',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: 'var(--shadow-xs)'
+                  }}
+                >
+                  {uploadingIcon ? (
+                    <RefreshCw size={22} color="#2563EB" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
+                  ) : updateForm.icon ? (
+                    <img
+                      src={updateForm.icon}
+                      alt="App icon preview"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(e) => { e.currentTarget.src = '/assets/icons/kpi-tracker.svg'; }}
+                    />
+                  ) : (
+                    <ImageIcon size={26} color="#94A3B8" />
+                  )}
+                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => iconInputRef.current?.click()} disabled={uploadingIcon}>
+                    <Upload size={13} /> Change icon
+                  </button>
+                  {iconChanged && (
+                    <button type="button" style={linkButtonStyle} onClick={() => setUpdateForm(prev => ({ ...prev, icon: selectedApp.icon || '' }))}>
+                      Undo
+                    </button>
+                  )}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '6px' }}>
+                  Square image, 512 × 512 recommended.
+                </div>
+              </div>
+
+              {/* Banner */}
+              <div style={{ minWidth: 0 }}>
+                <span className="input-label">Banner (Feature Graphic)</span>
+                <button
+                  type="button"
+                  onClick={() => bannerInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => { e.preventDefault(); handleBannerUpload(e.dataTransfer.files?.[0]); }}
+                  aria-label="Change banner image"
+                  style={{
+                    width: '100%',
+                    aspectRatio: '1024 / 500',
+                    borderRadius: '14px',
+                    border: bannerChanged ? '2px solid #2563EB' : (updateForm.coverImage ? '1px solid #CBD5E1' : '2px dashed #CBD5E1'),
+                    backgroundColor: '#F8FAFC',
+                    padding: 0,
+                    overflow: 'hidden',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    color: '#64748B',
+                    fontSize: '13px',
+                    fontWeight: 600
+                  }}
+                >
+                  {uploadingBanner ? (
+                    <RefreshCw size={22} color="#2563EB" style={{ animation: 'spin 1s linear infinite' }} aria-label="Processing image" />
+                  ) : updateForm.coverImage ? (
+                    <img src={updateForm.coverImage} alt="Banner preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <>
+                      <ImageIcon size={26} color="#94A3B8" />
+                      <span>No banner yet. Click or drop an image</span>
+                    </>
+                  )}
+                </button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => bannerInputRef.current?.click()} disabled={uploadingBanner}>
+                    <Upload size={13} /> {updateForm.coverImage ? 'Change banner' : 'Add banner'}
+                  </button>
+                  {bannerChanged && (
+                    <button type="button" style={linkButtonStyle} onClick={() => setUpdateForm(prev => ({ ...prev, coverImage: selectedApp.coverImage || '' }))}>
+                      Undo
+                    </button>
+                  )}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '6px' }}>
+                  Wide image, 1024 × 500 recommended. Shown at the top of the app's page.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4: Optional Store Listing Updates */}
           <div className="console-card">
             <div
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               onClick={() => setShowMetadataEdit(!showMetadataEdit)}
             >
               <div className="console-card-title">
-                <Sparkles size={18} color="#2563EB" /> 3. Update Store Listing & Graphics (Optional)
+                <Sparkles size={18} color="#2563EB" /> 4. Description, Category & Screenshots (Optional)
               </div>
               <button
                 type="button"
+                aria-expanded={showMetadataEdit}
                 style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: '600' }}
               >
                 {showMetadataEdit ? 'Collapse' : 'Expand & Edit'} {showMetadataEdit ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -637,17 +833,7 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
 
             {showMetadataEdit && (
               <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}>
-                <div className="r-grid r-collapse-sm" style={{ '--cols': '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-                  <div>
-                    <label className="input-label">App Title</label>
-                    <input
-                      type="text"
-                      value={updateForm.name}
-                      onChange={(e) => setUpdateForm(prev => ({ ...prev, name: e.target.value }))}
-                      className="input-control"
-                    />
-                  </div>
-
+                <div style={{ marginBottom: '16px' }}>
                   <div>
                     <label className="input-label">Category</label>
                     <select
@@ -722,11 +908,11 @@ export default function UpdateAppSection({ initialSlug, onUpdateSuccess }) {
             )}
           </div>
 
-          {/* Section 4: Rollout Action Button */}
+          {/* Section 5: Rollout Action Button */}
           <button
             type="button"
             onClick={handleRolloutUpdate}
-            disabled={submitting || !updateForm.version}
+            disabled={submitting || !updateForm.version || !updateForm.name.trim()}
             className="btn btn-primary btn-block btn-lg"
             id="rollout-update-btn"
             style={{ height: '52px', fontSize: '16px', fontWeight: '800', boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)' }}
