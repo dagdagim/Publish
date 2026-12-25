@@ -37,11 +37,15 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/product/:slug",
       "destination": "/api/index.js"
     },
     {
-      "source": "/((?!api|uploads|assets|favicon\\.svg).*)",
+      "source": "/((?!api|uploads|assets|favicon\\.svg|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]

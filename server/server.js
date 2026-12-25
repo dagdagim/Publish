@@ -208,6 +208,86 @@ function absoluteUrl(req, value) {
   return `${proto}://${req.headers.host}${value.startsWith('/') ? '' : '/'}${value}`;
 }
 
+const SITE_TITLE = 'Dagi Apps by TobiyaStudio';
+
+function siteOrigin(req) {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/+$/, '');
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0];
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'dagiapps.pro.et').split(',')[0];
+  return `${proto}://${host}`;
+}
+
+function isoDate(...values) {
+  for (const v of values) {
+    if (!v) continue;
+    const d = new Date(v);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+// GET /sitemap.xml: every public page and every published app, for search engines
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    await connectMongo().catch(() => false);
+    const db = readDb();
+    const origin = siteOrigin(req);
+    const published = (db.products || []).filter(p => p.status === 'Published' && p.slug);
+    const newest = published.map(p => isoDate(p.updatedAt, p.releasedAt, p.createdAt)).filter(Boolean).sort().pop();
+
+    const entries = [
+      { loc: '/', lastmod: newest, priority: '1.0', changefreq: 'daily' },
+      { loc: '/explore', lastmod: newest, priority: '0.8', changefreq: 'daily' },
+      { loc: '/apps', lastmod: newest, priority: '0.8', changefreq: 'daily' },
+      { loc: '/web', lastmod: newest, priority: '0.8', changefreq: 'daily' },
+      { loc: '/games', lastmod: newest, priority: '0.6', changefreq: 'weekly' },
+      { loc: '/collections', priority: '0.5', changefreq: 'weekly' },
+      { loc: '/privacy', priority: '0.2', changefreq: 'yearly' },
+      { loc: '/terms', priority: '0.2', changefreq: 'yearly' }
+    ];
+    for (const pub of db.publishers || []) {
+      if (pub.slug && published.some(p => p.developerId === pub.id)) {
+        entries.push({ loc: `/publishers/${pub.slug}`, priority: '0.5', changefreq: 'weekly' });
+      }
+    }
+    for (const col of computeCollectionsWithProducts(db)) {
+      if (col.slug && (col.products || []).length) {
+        entries.push({ loc: `/collections/${col.slug}`, priority: '0.4', changefreq: 'weekly' });
+      }
+    }
+    for (const p of published) {
+      entries.push({
+        loc: `/product/${encodeURIComponent(p.slug)}`,
+        lastmod: isoDate(p.updatedAt, p.releasedAt, p.createdAt),
+        priority: '0.9',
+        changefreq: 'weekly'
+      });
+    }
+
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...entries.map(e => [
+        '  <url>',
+        `    <loc>${escapeHtml(origin + e.loc)}</loc>`,
+        e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : '',
+        `    <changefreq>${e.changefreq}</changefreq>`,
+        `    <priority>${e.priority}</priority>`,
+        '  </url>'
+      ].filter(Boolean).join('\n')),
+      '</urlset>',
+      ''
+    ].join('\n');
+
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+    return res.send(xml);
+  } catch (err) {
+    console.warn('[sitemap] failed:', err.message);
+    return res.status(500).type('text/plain').send('Sitemap unavailable');
+  }
+});
+
 app.get('/product/:slug', async (req, res, next) => {
   try {
     const [html] = await Promise.all([loadPageTemplate(req), connectMongo().catch(() => false)]);
@@ -219,14 +299,16 @@ app.get('/product/:slug', async (req, res, next) => {
       return res.send(html);
     }
 
-    const title = `${product.name} — TobiyaStudio`;
-    const description = product.shortDescription || product.description || `Get ${product.name} on TobiyaStudio.`;
+    const title = `${product.name} — ${SITE_TITLE}`;
+    const description = product.shortDescription || product.description || `Get ${product.name} on Dagi Apps by TobiyaStudio.`;
     const image = absoluteUrl(req, product.coverImage) || absoluteUrl(req, product.icon);
     const url = absoluteUrl(req, `/product/${product.slug}`);
     const tags = [
       `<meta property="og:title" content="${escapeHtml(title)}" />`,
       `<meta property="og:description" content="${escapeHtml(description)}" />`,
       `<meta property="og:type" content="website" />`,
+      `<meta property="og:site_name" content="${SITE_TITLE}" />`,
+      url ? `<link rel="canonical" href="${escapeHtml(url)}" />` : '',
       url ? `<meta property="og:url" content="${escapeHtml(url)}" />` : '',
       image ? `<meta property="og:image" content="${escapeHtml(image)}" />` : '',
       `<meta name="twitter:card" content="${product.coverImage ? 'summary_large_image' : 'summary'}" />`
@@ -236,6 +318,7 @@ app.get('/product/:slug', async (req, res, next) => {
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${escapeHtml(description)}" />`)
       .replace(/<meta property="og:[^>]*>\s*/g, '')
+      .replace(/<link rel="canonical"[^>]*>\s*/g, '')
       .replace('</head>', `    ${tags}\n  </head>`);
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

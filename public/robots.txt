@@ -1,0 +1,6 @@
+# Dagi Apps by TobiyaStudio
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://dagiapps.pro.et/sitemap.xml
